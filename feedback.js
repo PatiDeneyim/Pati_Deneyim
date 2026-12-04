@@ -12,7 +12,7 @@
   const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
   const CONTACT_EMAIL = "patideneyim@proton.me";
 
-  const TOPIC_LABELS = Object.freeze({
+  const FEEDBACK_TYPE_LABELS = Object.freeze({
     oneri: "Öneri",
     hata_bildirimi: "Hata Bildirimi",
     mobil_arayuz: "Mobil / Arayüz",
@@ -62,10 +62,10 @@
   function cacheElements() {
     els.configBanner = document.getElementById("feedback-config-banner");
     els.form = document.getElementById("platform-feedback-form");
-    els.topic = document.getElementById("fb-topic");
-    els.title = document.getElementById("fb-title");
-    els.alias = document.getElementById("fb-alias");
-    els.message = document.getElementById("fb-message");
+    els.feedbackType = document.getElementById("fb-topic");
+    els.subject = document.getElementById("fb-title");
+    els.senderAlias = document.getElementById("fb-alias");
+    els.messageText = document.getElementById("fb-message");
     els.charCounter = document.getElementById("fb-char-counter");
     els.acceptNoPii = document.getElementById("fb-accept-no-pii");
     els.feedbackAlert = document.getElementById("fb-feedback");
@@ -135,10 +135,10 @@
   }
 
   function updateCharCounter() {
-    if (!els.message || !els.charCounter) {
+    if (!els.messageText || !els.charCounter) {
       return;
     }
-    const len = els.message.value.length;
+    const len = els.messageText.value.length;
     els.charCounter.textContent = len + " / 1500";
   }
 
@@ -152,7 +152,7 @@
       return { attempted: false, ok: false };
     }
 
-    const topicLabel = TOPIC_LABELS[payload.topic] || payload.topic;
+    const typeLabel = FEEDBACK_TYPE_LABELS[payload.feedback_type] || payload.feedback_type;
 
     try {
       const response = await fetch(WEB3FORMS_ENDPOINT, {
@@ -163,17 +163,15 @@
         },
         body: JSON.stringify({
           access_key: WEB3FORMS_ACCESS_KEY.trim(),
-          subject: "[PatiDeneyim Görüş & Öneri] " + topicLabel + " — " + payload.title,
-          from_name: payload.author_alias,
+          subject: "[PatiDeneyim Görüş & Öneri] " + typeLabel + " — " + payload.subject,
+          from_name: payload.sender_alias,
           replyto: CONTACT_EMAIL,
-          topic: topicLabel,
-          title: payload.title,
-          author_alias: payload.author_alias,
+          feedback_type: typeLabel,
           message:
-            "Konu Türü: " + topicLabel + "\n" +
-            "Başlık: " + payload.title + "\n" +
-            "Rumuz: " + payload.author_alias + "\n\n" +
-            payload.message
+            "Konu Türü: " + typeLabel + "\n" +
+            "Başlık: " + payload.subject + "\n" +
+            "Rumuz: " + payload.sender_alias + "\n\n" +
+            payload.message_text
         })
       });
 
@@ -201,18 +199,18 @@
       return;
     }
 
-    const topic = els.topic.value;
-    const title = els.title.value.trim();
-    const rawAlias = els.alias.value.trim();
-    const authorAlias = rawAlias || "Anonim Kullanıcı";
-    const message = els.message.value.trim();
+    const feedbackType = els.feedbackType.value;
+    const subject = els.subject.value.trim();
+    const rawAlias = els.senderAlias.value.trim();
+    const senderAlias = rawAlias || "Anonim Kullanıcı";
+    const messageText = els.messageText.value.trim();
 
-    if (!Object.prototype.hasOwnProperty.call(TOPIC_LABELS, topic)) {
+    if (!Object.prototype.hasOwnProperty.call(FEEDBACK_TYPE_LABELS, feedbackType)) {
       setAlert(els.feedbackAlert, "danger", "Lütfen geçerli bir konu türü seçiniz.");
       return;
     }
 
-    if (title.length < 3 || title.length > 120) {
+    if (subject.length < 3 || subject.length > 120) {
       setAlert(els.feedbackAlert, "danger", "Kısa başlık en az 3, en fazla 120 karakter olmalıdır.");
       return;
     }
@@ -222,7 +220,7 @@
       return;
     }
 
-    if (message.length < 15 || message.length > 1500) {
+    if (messageText.length < 15 || messageText.length > 1500) {
       setAlert(els.feedbackAlert, "danger", "Görüş / öneri metni en az 15, en fazla 1500 karakter olmalıdır.");
       return;
     }
@@ -236,7 +234,7 @@
       return;
     }
 
-    const combinedText = [title, rawAlias, message].filter(Boolean).join(" ");
+    const combinedText = [subject, rawAlias, messageText].filter(Boolean).join(" ");
     const piiIssues = detectPiiPatterns(combinedText);
     if (piiIssues.length > 0) {
       setAlert(els.feedbackAlert, "danger", piiIssues[0]);
@@ -253,19 +251,34 @@
     }
 
     const payload = {
-      topic: topic,
-      title: title,
-      author_alias: authorAlias,
-      message: message,
+      feedback_type: feedbackType,
+      subject: subject,
+      message_text: messageText,
+      sender_alias: senderAlias,
       accepted_no_pii: true,
       status: "new"
     };
 
     els.submitBtn.disabled = true;
 
-    const { error } = await state.client
+    let { error } = await state.client
       .from("platform_feedback")
       .insert(payload);
+
+    if (
+      error &&
+      error.code === "23514" &&
+      String(error.message || "").includes("feedback_type") &&
+      FEEDBACK_TYPE_LABELS[feedbackType]
+    ) {
+      const retryPayload = Object.assign({}, payload, {
+        feedback_type: FEEDBACK_TYPE_LABELS[feedbackType]
+      });
+      const retryRes = await state.client
+        .from("platform_feedback")
+        .insert(retryPayload);
+      error = retryRes.error;
+    }
 
     if (error) {
       els.submitBtn.disabled = false;
@@ -314,8 +327,8 @@
   }
 
   function bindEvents() {
-    if (els.message) {
-      els.message.addEventListener("input", updateCharCounter);
+    if (els.messageText) {
+      els.messageText.addEventListener("input", updateCharCounter);
     }
     if (els.form) {
       els.form.addEventListener("submit", handleSubmit);

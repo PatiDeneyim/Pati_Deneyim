@@ -100,7 +100,7 @@
           İtiraz / Kaldırma Talepleri
         </button>
         <button type="button" id="tab-btn-responses" class="btn tab-btn" role="tab" aria-selected="false">
-          Klinik Yanıtı Ekle / Düzenle
+          Onaylı Yorumlar &amp; Klinik Yanıtı
         </button>
         <button type="button" id="tab-btn-clinics" class="btn tab-btn" role="tab" aria-selected="false">
           İzmir Klinik Yönetimi
@@ -151,9 +151,19 @@
         </div>
       </div>
 
-      <!-- Sekme 3: Klinik Yanıtı Yönetimi -->
+      <!-- Sekme 3: Onaylı Yorumlar ve Klinik Yanıtı Yönetimi -->
       <div id="tab-responses" class="stack-md hidden">
-        <div class="form-grid">
+        <form id="responses-filter-form" class="form-grid" novalidate>
+          <div class="field">
+            <label for="response-search-input">Klinik Adı veya Yorum Ara</label>
+            <input
+              type="search"
+              id="response-search-input"
+              maxlength="80"
+              placeholder="Klinik adı veya yorum içinde ara..."
+              autocomplete="off"
+            >
+          </div>
           <div class="field">
             <label for="response-district-filter">İzmir İlçesi</label>
             <select id="response-district-filter">
@@ -161,10 +171,12 @@
             </select>
           </div>
           <div class="form-actions">
-            <button type="button" id="refresh-responses-btn" class="btn btn-secondary btn-sm">Onaylı Yorumları Getir</button>
-            <span id="responses-summary" class="muted"></span>
+            <button type="submit" class="btn btn-primary btn-sm">Filtrele</button>
+            <button type="button" id="responses-filter-reset-btn" class="btn btn-secondary btn-sm">Temizle</button>
+            <button type="button" id="refresh-responses-btn" class="btn btn-secondary btn-sm">Yenile</button>
           </div>
-        </div>
+        </form>
+        <span id="responses-summary" class="muted">Yükleniyor...</span>
         <div id="responses-list" class="reviews-list"></div>
         <div id="responses-pagination" class="pagination-bar hidden">
           <button type="button" id="responses-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
@@ -453,18 +465,30 @@
         "id",
         "clinic_name",
         "district",
+        "is_24_7_visit",
+        "pet_type",
+        "visit_period",
+        "rating_fee_transparency",
+        "rating_cost_fairness",
+        "rating_treatment_justification",
+        "rating_stray_support",
+        "rating_animal_approach",
+        "rating_communication",
+        "rating_hygiene_equipment",
         "overall_score",
         "experience_text",
+        "author_alias",
+        "moderation_note",
         "created_at",
         "clinic_responses(id,responder_title,response_text,is_published,updated_at)"
       ].join(",");
 
       const CLINICS_ADMIN_COLUMNS = "id,name,district,neighborhood,is_24_7,is_active,created_at";
       const CLINIC_SUGGESTION_COLUMNS = "id,name,district,neighborhood,is_24_7,suggestion_note,created_at";
-      const PLATFORM_FEEDBACK_COLUMNS = "id,topic,title,author_alias,message,status,moderator_note,reviewed_at,created_at";
+      const PLATFORM_FEEDBACK_COLUMNS = "id,feedback_type,subject,message_text,sender_alias,accepted_no_pii,status,moderator_note,reviewed_at,created_at";
       const BULK_BATCH_SIZE = 50;
 
-      const FEEDBACK_TOPIC_LABELS = {
+      const FEEDBACK_TYPE_LABELS = {
         oneri: "Öneri",
         hata_bildirimi: "Hata Bildirimi",
         mobil_arayuz: "Mobil / Arayüz",
@@ -540,7 +564,10 @@
         el.reportsNextBtn = document.getElementById("reports-next-btn");
         el.reportsPageIndicator = document.getElementById("reports-page-indicator");
 
+        el.responsesFilterForm = document.getElementById("responses-filter-form");
+        el.responseSearchInput = document.getElementById("response-search-input");
         el.responseDistrictFilter = document.getElementById("response-district-filter");
+        el.responsesFilterResetBtn = document.getElementById("responses-filter-reset-btn");
         el.refreshResponsesBtn = document.getElementById("refresh-responses-btn");
         el.responsesSummary = document.getElementById("responses-summary");
         el.responsesList = document.getElementById("responses-list");
@@ -1180,6 +1207,7 @@
       async function loadApprovedForResponses() {
         el.responsesSummary.textContent = "Yükleniyor...";
         const district = el.responseDistrictFilter.value;
+        const searchRaw = sanitizePostgrestTerm(el.responseSearchInput.value);
         const from = (adminState.responsesPage - 1) * PAGE_SIZE;
         const to = from + PAGE_SIZE - 1;
 
@@ -1192,6 +1220,11 @@
 
         if (district) {
           query = query.eq("district", district);
+        }
+        if (searchRaw) {
+          query = query.or(
+            "clinic_name.ilike.%" + searchRaw + "%,experience_text.ilike.%" + searchRaw + "%"
+          );
         }
 
         query = query.range(from, to);
@@ -1209,11 +1242,15 @@
         if (!data || data.length === 0) {
           const empty = document.createElement("div");
           empty.className = "alert alert-info";
-          empty.textContent = "Seçilen ilçede onaylı yorum bulunamadı.";
+          empty.textContent = "Seçilen filtrede onaylı yorum bulunamadı.";
           el.responsesList.appendChild(empty);
           updatePagination(el.responsesPagination, el.responsesPageIndicator, el.responsesPrevBtn, el.responsesNextBtn, 1, 0);
           return;
         }
+
+        const petLabels = { kedi: "Kedi", kopek: "Köpek", egzotik: "Egzotik / Kuş" };
+        const ratingCats = DATA && Array.isArray(DATA.RATING_CATEGORIES) ? DATA.RATING_CATEGORIES : [];
+        const districts = DATA && Array.isArray(DATA.DISTRICTS) ? DATA.DISTRICTS : [];
 
         data.forEach(function (rev) {
           const card = document.createElement("article");
@@ -1223,15 +1260,261 @@
             ? rev.clinic_responses[0]
             : rev.clinic_responses;
 
+          const top = document.createElement("div");
+          top.className = "review-card-top";
+
+          const left = document.createElement("div");
           const h3 = document.createElement("h3");
           h3.className = "review-clinic-title";
-          h3.textContent = rev.clinic_name + " — İzmir / " + rev.district;
-          card.appendChild(h3);
+          h3.textContent = rev.clinic_name;
+          left.appendChild(h3);
+
+          const tags = document.createElement("div");
+          tags.className = "tags-row";
+          tags.appendChild(createTag("İzmir / " + rev.district));
+          tags.appendChild(createTag(petLabels[rev.pet_type] || rev.pet_type));
+          tags.appendChild(createTag(rev.author_alias || "Anonim Pati Dostu"));
+          if (rev.is_24_7_visit) {
+            tags.appendChild(createTag("7/24", "tag-24-7"));
+          }
+          tags.appendChild(createTag("approved", "tag-status-approved"));
+          left.appendChild(tags);
+          top.appendChild(left);
+
+          const badge = document.createElement("div");
+          badge.className = "overall-badge";
+          const hasScore =
+            rev.overall_score !== null &&
+            rev.overall_score !== undefined &&
+            Number.isFinite(Number(rev.overall_score));
+          const strong = document.createElement("strong");
+          strong.textContent = hasScore ? Number(rev.overall_score).toFixed(1) : "—";
+          const scoreLabel = document.createElement("span");
+          scoreLabel.textContent = hasScore ? "Puan" : "Puan yok";
+          badge.appendChild(strong);
+          badge.appendChild(scoreLabel);
+          top.appendChild(badge);
+          card.appendChild(top);
+
+          const dateInfo = document.createElement("span");
+          dateInfo.className = "muted";
+          dateInfo.textContent = "Yayınlanma: " + formatDate(rev.created_at) + (rev.visit_period ? " · Ziyaret: " + rev.visit_period : "");
+          card.appendChild(dateInfo);
 
           const body = document.createElement("p");
           body.className = "review-body";
           body.textContent = rev.experience_text;
           card.appendChild(body);
+
+          // 1) Onaylı Yorumu Düzenle (Katlanır Bölüm)
+          const editDetails = document.createElement("details");
+          editDetails.className = "card";
+          editDetails.style.boxShadow = "none";
+          editDetails.style.background = "var(--surface-alt)";
+          editDetails.style.padding = "0.85rem";
+
+          const editSummary = document.createElement("summary");
+          editSummary.style.cursor = "pointer";
+          editSummary.style.fontWeight = "700";
+          editSummary.textContent = "Onaylı Yorumu Düzenle";
+          editDetails.appendChild(editSummary);
+
+          const editWrap = document.createElement("div");
+          editWrap.className = "stack-sm";
+          editWrap.style.marginTop = "0.75rem";
+
+          const editGrid = document.createElement("div");
+          editGrid.className = "form-grid";
+
+          const nameField = document.createElement("div");
+          nameField.className = "field";
+          const nameLabel = document.createElement("label");
+          nameLabel.textContent = "Klinik Adı";
+          const nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.maxLength = 120;
+          nameInput.value = rev.clinic_name || "";
+          nameField.appendChild(nameLabel);
+          nameField.appendChild(nameInput);
+          editGrid.appendChild(nameField);
+
+          const distField = document.createElement("div");
+          distField.className = "field";
+          const distLabel = document.createElement("label");
+          distLabel.textContent = "İzmir İlçesi";
+          const distSelect = document.createElement("select");
+          districts.forEach(function (d) {
+            const opt = document.createElement("option");
+            opt.value = d.name;
+            opt.textContent = d.name;
+            if (d.name === rev.district) {
+              opt.selected = true;
+            }
+            distSelect.appendChild(opt);
+          });
+          distField.appendChild(distLabel);
+          distField.appendChild(distSelect);
+          editGrid.appendChild(distField);
+
+          const petField = document.createElement("div");
+          petField.className = "field";
+          const petLabel = document.createElement("label");
+          petLabel.textContent = "Hayvan Türü";
+          const petSelect = document.createElement("select");
+          [
+            { id: "kedi", label: "Kedi" },
+            { id: "kopek", label: "Köpek" },
+            { id: "egzotik", label: "Egzotik / Kuş" }
+          ].forEach(function (pt) {
+            const opt = document.createElement("option");
+            opt.value = pt.id;
+            opt.textContent = pt.label;
+            if (pt.id === rev.pet_type) {
+              opt.selected = true;
+            }
+            petSelect.appendChild(opt);
+          });
+          petField.appendChild(petLabel);
+          petField.appendChild(petSelect);
+          editGrid.appendChild(petField);
+
+          const aliasField = document.createElement("div");
+          aliasField.className = "field";
+          const aliasLabel = document.createElement("label");
+          aliasLabel.textContent = "Rumuz";
+          const aliasInput = document.createElement("input");
+          aliasInput.type = "text";
+          aliasInput.maxLength = 40;
+          aliasInput.value = rev.author_alias || "Anonim Pati Dostu";
+          aliasField.appendChild(aliasLabel);
+          aliasField.appendChild(aliasInput);
+          editGrid.appendChild(aliasField);
+
+          const periodField = document.createElement("div");
+          periodField.className = "field";
+          const periodLabel = document.createElement("label");
+          periodLabel.textContent = "Ziyaret Dönemi";
+          const periodInput = document.createElement("input");
+          periodInput.type = "month";
+          periodInput.value = rev.visit_period || "";
+          periodField.appendChild(periodLabel);
+          periodField.appendChild(periodInput);
+          editGrid.appendChild(periodField);
+
+          const visit247Wrap = document.createElement("label");
+          visit247Wrap.className = "checkbox-inline";
+          const visit247Check = document.createElement("input");
+          visit247Check.type = "checkbox";
+          visit247Check.checked = Boolean(rev.is_24_7_visit);
+          const visit247Span = document.createElement("span");
+          visit247Span.textContent = "7/24 acil nöbet ziyareti";
+          visit247Wrap.appendChild(visit247Check);
+          visit247Wrap.appendChild(visit247Span);
+          editGrid.appendChild(visit247Wrap);
+
+          editWrap.appendChild(editGrid);
+
+          const ratingsEditGrid = document.createElement("div");
+          ratingsEditGrid.className = "form-grid";
+          const ratingInputs = {};
+          ratingCats.forEach(function (cat) {
+            const rField = document.createElement("div");
+            rField.className = "field";
+            const rLabel = document.createElement("label");
+            rLabel.textContent = cat.shortLabel;
+            const rSelect = document.createElement("select");
+            const emptyOpt = document.createElement("option");
+            emptyOpt.value = "";
+            emptyOpt.textContent = "Boş";
+            rSelect.appendChild(emptyOpt);
+            [1, 2, 3, 4, 5].forEach(function (num) {
+              const opt = document.createElement("option");
+              opt.value = String(num);
+              opt.textContent = String(num);
+              if (rev[cat.key] !== null && rev[cat.key] !== undefined && Number(rev[cat.key]) === num) {
+                opt.selected = true;
+              }
+              rSelect.appendChild(opt);
+            });
+            ratingInputs[cat.key] = rSelect;
+            rField.appendChild(rLabel);
+            rField.appendChild(rSelect);
+            ratingsEditGrid.appendChild(rField);
+          });
+          editWrap.appendChild(ratingsEditGrid);
+
+          const expField = document.createElement("div");
+          expField.className = "field";
+          const expLabel = document.createElement("label");
+          expLabel.textContent = "Deneyim Metni (20–1500 karakter)";
+          const expTextarea = document.createElement("textarea");
+          expTextarea.rows = 4;
+          expTextarea.maxLength = 1500;
+          expTextarea.value = rev.experience_text || "";
+          expField.appendChild(expLabel);
+          expField.appendChild(expTextarea);
+          editWrap.appendChild(expField);
+
+          const modNoteField = document.createElement("div");
+          modNoteField.className = "field";
+          const modNoteLabel = document.createElement("label");
+          modNoteLabel.textContent = "Moderasyon Notu (İsteğe Bağlı)";
+          const modNoteInput = document.createElement("input");
+          modNoteInput.type = "text";
+          modNoteInput.maxLength = 300;
+          modNoteInput.value = rev.moderation_note || "";
+          modNoteInput.placeholder = "Düzenleme veya kaldırma gerekçesi...";
+          modNoteField.appendChild(modNoteLabel);
+          modNoteField.appendChild(modNoteInput);
+          editWrap.appendChild(modNoteField);
+
+          const saveReviewBtn = document.createElement("button");
+          saveReviewBtn.type = "button";
+          saveReviewBtn.className = "btn btn-primary btn-sm";
+          saveReviewBtn.textContent = "Yorum Değişikliklerini Kaydet";
+          saveReviewBtn.addEventListener("click", function () {
+            const payload = {
+              clinic_name: nameInput.value.trim(),
+              district: distSelect.value,
+              pet_type: petSelect.value,
+              author_alias: aliasInput.value.trim() || "Anonim Pati Dostu",
+              visit_period: periodInput.value.trim() || null,
+              is_24_7_visit: visit247Check.checked,
+              experience_text: expTextarea.value.trim(),
+              moderation_note: modNoteInput.value.trim() || null
+            };
+            Object.keys(ratingInputs).forEach(function (key) {
+              const rawVal = ratingInputs[key].value;
+              payload[key] = rawVal === "" ? null : Number.parseInt(rawVal, 10);
+            });
+            updateApprovedReview(rev.id, payload);
+          });
+          editWrap.appendChild(saveReviewBtn);
+
+          editDetails.appendChild(editWrap);
+          card.appendChild(editDetails);
+
+          // 2) Klinik Yanıtı Ekle / Düzenle (Katlanır Bölüm)
+          const respDetails = document.createElement("details");
+          respDetails.className = "card";
+          respDetails.style.boxShadow = "none";
+          respDetails.style.background = "var(--surface-alt)";
+          respDetails.style.padding = "0.85rem";
+          if (existingResp) {
+            respDetails.open = true;
+          }
+
+          const respSummary = document.createElement("summary");
+          respSummary.style.cursor = "pointer";
+          respSummary.style.fontWeight = "700";
+          respSummary.textContent = existingResp
+            ? "Klinik Yanıtını Düzenle (Mevcut Yanıt Var)"
+            : "Klinik Yanıtı Ekle";
+          respDetails.appendChild(respSummary);
+
+          const respWrap = document.createElement("div");
+          respWrap.className = "stack-sm";
+          respWrap.style.marginTop = "0.75rem";
 
           const titleInput = document.createElement("input");
           titleInput.type = "text";
@@ -1269,10 +1552,36 @@
             );
           });
 
-          card.appendChild(titleInput);
-          card.appendChild(textInput);
-          card.appendChild(publishLabel);
-          card.appendChild(saveBtn);
+          respWrap.appendChild(titleInput);
+          respWrap.appendChild(textInput);
+          respWrap.appendChild(publishLabel);
+          respWrap.appendChild(saveBtn);
+          respDetails.appendChild(respWrap);
+          card.appendChild(respDetails);
+
+          // 3) Yayından Kaldır / Kalıcı Sil İşlemleri
+          const modActions = document.createElement("div");
+          modActions.className = "mod-actions";
+
+          const unpublishBtn = document.createElement("button");
+          unpublishBtn.type = "button";
+          unpublishBtn.className = "btn btn-secondary btn-sm";
+          unpublishBtn.textContent = "Yayından Kaldır";
+          unpublishBtn.addEventListener("click", function () {
+            unpublishApprovedReview(rev.id, rev.clinic_name, modNoteInput.value.trim());
+          });
+
+          const deleteRevBtn = document.createElement("button");
+          deleteRevBtn.type = "button";
+          deleteRevBtn.className = "btn btn-danger btn-sm";
+          deleteRevBtn.textContent = "Yorumu Kalıcı Sil";
+          deleteRevBtn.addEventListener("click", function () {
+            deleteApprovedReview(rev.id, rev.clinic_name);
+          });
+
+          modActions.appendChild(unpublishBtn);
+          modActions.appendChild(deleteRevBtn);
+          card.appendChild(modActions);
 
           el.responsesList.appendChild(card);
         });
@@ -1285,6 +1594,117 @@
           adminState.responsesPage,
           adminState.responsesCount
         );
+      }
+
+      async function updateApprovedReview(reviewId, data) {
+        setAlert(el.adminFeedback, "", "");
+        const validDistrict = normalizeIzmirDistrict(data.district);
+
+        if (!data.clinic_name || data.clinic_name.length < 2 || data.clinic_name.length > 120) {
+          setAlert(el.adminFeedback, "danger", "Klinik adı 2 ile 120 karakter arasında olmalıdır.");
+          return;
+        }
+        if (!validDistrict) {
+          setAlert(el.adminFeedback, "danger", "Geçerli bir İzmir ilçesi seçiniz.");
+          return;
+        }
+        if (!["kedi", "kopek", "egzotik"].includes(data.pet_type)) {
+          setAlert(el.adminFeedback, "danger", "Geçerli bir hayvan türü seçiniz.");
+          return;
+        }
+        if (!data.author_alias || data.author_alias.length < 2 || data.author_alias.length > 40) {
+          setAlert(el.adminFeedback, "danger", "Rumuz 2 ile 40 karakter arasında olmalıdır.");
+          return;
+        }
+        if (!data.experience_text || data.experience_text.length < 20 || data.experience_text.length > 1500) {
+          setAlert(el.adminFeedback, "danger", "Deneyim metni 20 ile 1500 karakter arasında olmalıdır.");
+          return;
+        }
+        if (hasRestrictedPersonalInfo([data.clinic_name, data.author_alias, data.experience_text].join(" "))) {
+          setAlert(
+            el.adminFeedback,
+            "danger",
+            "Düzenlenen metinde telefon numarası, e-posta adresi veya T.C. kimlik no benzeri kişisel veri bulunmamalıdır."
+          );
+          return;
+        }
+
+        const updatePayload = {
+          clinic_name: data.clinic_name,
+          district: validDistrict,
+          pet_type: data.pet_type,
+          author_alias: data.author_alias,
+          visit_period: data.visit_period || null,
+          is_24_7_visit: Boolean(data.is_24_7_visit),
+          rating_fee_transparency: data.rating_fee_transparency,
+          rating_cost_fairness: data.rating_cost_fairness,
+          rating_treatment_justification: data.rating_treatment_justification,
+          rating_stray_support: data.rating_stray_support,
+          rating_animal_approach: data.rating_animal_approach,
+          rating_communication: data.rating_communication,
+          rating_hygiene_equipment: data.rating_hygiene_equipment,
+          experience_text: data.experience_text,
+          moderation_note: data.moderation_note || null,
+          moderated_at: new Date().toISOString()
+        };
+
+        const { error } = await adminState.client
+          .from("reviews")
+          .update(updatePayload)
+          .eq("id", reviewId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Onaylı yorum güncellenemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "\"" + data.clinic_name + "\" için onaylı yorum güncellendi.");
+        loadApprovedForResponses();
+      }
+
+      async function unpublishApprovedReview(reviewId, clinicName, note) {
+        if (!window.confirm("\"" + clinicName + "\" hakkındaki bu onaylı yorumu yayından kaldırmak (removed) istiyor musunuz?")) {
+          return;
+        }
+        setAlert(el.adminFeedback, "", "");
+        const { error } = await adminState.client
+          .from("reviews")
+          .update({
+            status: "removed",
+            moderation_note: note || "Moderatör tarafından yayından kaldırıldı.",
+            moderated_at: new Date().toISOString()
+          })
+          .eq("id", reviewId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Yorum yayından kaldırılamadı: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "\"" + clinicName + "\" için yorum yayından kaldırıldı.");
+        if (adminState.responsesPage > 1 && el.responsesList.children.length <= 1) {
+          adminState.responsesPage -= 1;
+        }
+        loadApprovedForResponses();
+      }
+
+      async function deleteApprovedReview(reviewId, clinicName) {
+        if (!window.confirm("\"" + clinicName + "\" hakkındaki bu onaylı yorumu veritabanından kalıcı olarak silmek istiyor musunuz?")) {
+          return;
+        }
+        setAlert(el.adminFeedback, "", "");
+        const { error } = await adminState.client
+          .from("reviews")
+          .delete()
+          .eq("id", reviewId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Onaylı yorum silinemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "\"" + clinicName + "\" için yorum veritabanından kalıcı olarak silindi.");
+        if (adminState.responsesPage > 1 && el.responsesList.children.length <= 1) {
+          adminState.responsesPage -= 1;
+        }
+        loadApprovedForResponses();
       }
 
       async function saveClinicResponse(reviewId, responderTitle, responseText, isPublished) {
@@ -2213,13 +2633,13 @@
           const left = document.createElement("div");
           const h3 = document.createElement("h3");
           h3.className = "review-clinic-title";
-          h3.textContent = item.title;
+          h3.textContent = item.subject;
           left.appendChild(h3);
 
           const tags = document.createElement("div");
           tags.className = "tags-row";
-          tags.appendChild(createTag(FEEDBACK_TOPIC_LABELS[item.topic] || item.topic, "tag-verified"));
-          tags.appendChild(createTag(item.author_alias || "Anonim Kullanıcı"));
+          tags.appendChild(createTag(FEEDBACK_TYPE_LABELS[item.feedback_type] || item.feedback_type, "tag-verified"));
+          tags.appendChild(createTag(item.sender_alias || "Anonim Kullanıcı"));
 
           let statusTagClass = "";
           if (item.status === "new") {
@@ -2244,7 +2664,7 @@
 
           const body = document.createElement("p");
           body.className = "review-body";
-          body.textContent = item.message;
+          body.textContent = item.message_text;
           card.appendChild(body);
 
           if (item.reviewed_at) {
@@ -2302,7 +2722,7 @@
           deleteBtn.className = "btn btn-danger btn-sm";
           deleteBtn.textContent = "Sil";
           deleteBtn.addEventListener("click", function () {
-            deletePlatformFeedback(item.id, item.title);
+            deletePlatformFeedback(item.id, item.subject);
           });
 
           actions.appendChild(markNewBtn);
@@ -2351,8 +2771,8 @@
         loadPlatformFeedback();
       }
 
-      async function deletePlatformFeedback(feedbackId, title) {
-        if (!window.confirm("\"" + title + "\" başlıklı görüş/öneri kaydını kalıcı olarak silmek istiyor musunuz?")) {
+      async function deletePlatformFeedback(feedbackId, subjectText) {
+        if (!window.confirm("\"" + subjectText + "\" başlıklı görüş/öneri kaydını kalıcı olarak silmek istiyor musunuz?")) {
           return;
         }
         setAlert(el.adminFeedback, "", "");
@@ -2417,6 +2837,16 @@
           }
         });
 
+        el.responsesFilterForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          adminState.responsesPage = 1;
+          loadApprovedForResponses();
+        });
+        el.responsesFilterResetBtn.addEventListener("click", function () {
+          el.responsesFilterForm.reset();
+          adminState.responsesPage = 1;
+          loadApprovedForResponses();
+        });
         el.responseDistrictFilter.addEventListener("change", function () {
           adminState.responsesPage = 1;
           loadApprovedForResponses();

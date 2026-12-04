@@ -438,10 +438,10 @@ CREATE POLICY clinic_suggestions_moderator_delete
 -- 7. Platform Görüş ve Önerileri Tablosu (Yeni kayıtlar varsayılan status = 'new' olarak açılır)
 CREATE TABLE IF NOT EXISTS public.platform_feedback (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  topic text NOT NULL CHECK (topic IN ('oneri', 'hata_bildirimi', 'mobil_arayuz', 'veri_guncelleme', 'diger')),
-  title text NOT NULL CHECK (char_length(trim(title)) BETWEEN 3 AND 120),
-  author_alias text NOT NULL DEFAULT 'Anonim Kullanıcı' CHECK (char_length(trim(author_alias)) BETWEEN 2 AND 40),
-  message text NOT NULL CHECK (char_length(trim(message)) BETWEEN 15 AND 1500),
+  feedback_type text NOT NULL CHECK (feedback_type IN ('oneri', 'hata_bildirimi', 'mobil_arayuz', 'veri_guncelleme', 'diger')),
+  subject text NOT NULL CHECK (char_length(trim(subject)) BETWEEN 3 AND 120),
+  sender_alias text NOT NULL DEFAULT 'Anonim Kullanıcı' CHECK (char_length(trim(sender_alias)) BETWEEN 2 AND 40),
+  message_text text NOT NULL CHECK (char_length(trim(message_text)) BETWEEN 15 AND 1500),
   accepted_no_pii boolean NOT NULL CHECK (accepted_no_pii = true),
   status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewed', 'archived')),
   moderator_note text CHECK (moderator_note IS NULL OR char_length(moderator_note) <= 500),
