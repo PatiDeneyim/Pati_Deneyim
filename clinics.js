@@ -76,6 +76,59 @@
     );
   }
 
+  function isJwtAuthError(error) {
+    if (!error) {
+      return false;
+    }
+    const text = [error.message, error.details, error.hint, error.code]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase("en-US");
+    return (
+      text.includes("jwt expired") ||
+      text.includes("invalid jwt") ||
+      text.includes("refresh_token") ||
+      text.includes("pgrst301") ||
+      text.includes("pgrst303")
+    );
+  }
+
+  async function clearExpiredLocalSession(client) {
+    if (!client || !client.auth || typeof client.auth.signOut !== "function") {
+      return;
+    }
+    try {
+      await client.auth.signOut({ scope: "local" });
+    } catch (_err) {
+      // Yerel oturum temizlenemezse akışı kesme
+    }
+  }
+
+  async function cleanupStaleSessionOnInit(client) {
+    if (!client || !client.auth || typeof client.auth.getSession !== "function") {
+      return;
+    }
+    try {
+      const res = await client.auth.getSession();
+      const session = res && res.data ? res.data.session : null;
+      if ((res && res.error && isJwtAuthError(res.error)) ||
+          (session && typeof session.expires_at === "number" && session.expires_at * 1000 <= Date.now() + 15000)) {
+        await clearExpiredLocalSession(client);
+      }
+    } catch (_err) {
+      await clearExpiredLocalSession(client);
+    }
+  }
+
+  async function runWithJwtRecovery(operation) {
+    const first = await operation();
+    if (first && first.error && isJwtAuthError(first.error)) {
+      await clearExpiredLocalSession(state.client);
+      return await operation();
+    }
+    return first;
+  }
+
   function populateStaticDistricts() {
     if (!DATA || !Array.isArray(DATA.DISTRICTS)) {
       return;
@@ -324,11 +377,15 @@
 
     els.resultsSummary.textContent = "Aranıyor...";
     const cols = state.hasPhoneColumn ? CLINIC_COLUMNS_WITH_PHONE : CLINIC_COLUMNS;
-    let res = await buildClinicQuery(cols);
+    let res = await runWithJwtRecovery(function () {
+      return buildClinicQuery(cols);
+    });
 
     if (res.error && state.hasPhoneColumn) {
       state.hasPhoneColumn = false;
-      res = await buildClinicQuery(CLINIC_COLUMNS);
+      res = await runWithJwtRecovery(function () {
+        return buildClinicQuery(CLINIC_COLUMNS);
+      });
     }
 
     if (res.error) {
@@ -431,14 +488,16 @@
     els.suggestSubmitBtn.disabled = true;
     els.suggestSubmitBtn.textContent = "Gönderiliyor...";
 
-    const { error } = await state.client.from("clinic_suggestions").insert({
-      name: name,
-      city: "İzmir",
-      district: district,
-      neighborhood: neighborhood || null,
-      is_24_7: is247,
-      suggestion_note: note || null,
-      status: "pending"
+    const { error } = await runWithJwtRecovery(function () {
+      return state.client.from("clinic_suggestions").insert({
+        name: name,
+        city: "İzmir",
+        district: district,
+        neighborhood: neighborhood || null,
+        is_24_7: is247,
+        suggestion_note: note || null,
+        status: "pending"
+      });
     });
 
     els.suggestSubmitBtn.disabled = false;
@@ -531,18 +590,20 @@
     if (!state.isConfigured) {
       return;
     }
-    const { count, error } = await state.client
-      .from("clinics")
-      .select("id", { count: "exact", head: true })
-      .eq("city", "İzmir")
-      .eq("is_active", true);
+    const { count, error } = await runWithJwtRecovery(function () {
+      return state.client
+        .from("clinics")
+        .select("id", { count: "exact", head: true })
+        .eq("city", "İzmir")
+        .eq("is_active", true);
+    });
 
     if (!error && typeof count === "number") {
       updateTotalClinicCountUI(count);
     }
   }
 
-  function init() {
+  async function init() {
     cacheElements();
     populateStaticDistricts();
     syncQuickFilterUI();
@@ -552,6 +613,7 @@
     if (state.isConfigured) {
       state.client = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
       els.configBanner.classList.add("hidden");
+      await cleanupStaleSessionOnInit(state.client);
       loadTotalClinicCount();
     } else {
       els.configBanner.classList.remove("hidden");

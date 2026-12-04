@@ -694,6 +694,45 @@
         nextBtn.disabled = page >= totalPages;
       }
 
+      function isJwtAuthError(error) {
+        if (!error) {
+          return false;
+        }
+        const text = [error.message, error.details, error.hint, error.code]
+          .filter(Boolean)
+          .join(" ")
+          .toLocaleLowerCase("en-US");
+        return (
+          text.includes("jwt expired") ||
+          text.includes("invalid jwt") ||
+          text.includes("refresh_token") ||
+          text.includes("pgrst301") ||
+          text.includes("pgrst303")
+        );
+      }
+
+      async function clearLocalSessionSilently() {
+        if (!adminState.client || !adminState.client.auth || typeof adminState.client.auth.signOut !== "function") {
+          return;
+        }
+        try {
+          await adminState.client.auth.signOut({ scope: "local" });
+        } catch (_err) {
+          // Yerel oturum temizlenemezse devam et
+        }
+      }
+
+      async function handleExpiredModeratorSession(error) {
+        if (!isJwtAuthError(error)) {
+          return false;
+        }
+        await clearLocalSessionSilently();
+        showSignedInUI(false);
+        setAlert(el.adminFeedback, "", "");
+        setAlert(el.authFeedback, "warning", "Oturum süreniz doldu, lütfen tekrar giriş yapın.");
+        return true;
+      }
+
       async function verifyModeratorAccess(session) {
         if (!session || !session.user) {
           return false;
@@ -707,6 +746,11 @@
           .select("user_id")
           .eq("user_id", session.user.id)
           .maybeSingle();
+
+        if (error && isJwtAuthError(error)) {
+          await handleExpiredModeratorSession(error);
+          return null;
+        }
 
         return !error && Boolean(data && data.user_id);
       }
@@ -727,14 +771,49 @@
         if (!adminState.isConfigured) {
           return;
         }
-        const { data, error } = await adminState.client.auth.getSession();
-        if (error || !data || !data.session) {
+        let sessionResult;
+        try {
+          sessionResult = await adminState.client.auth.getSession();
+        } catch (_err) {
+          await clearLocalSessionSilently();
+          showSignedInUI(false);
+          setAlert(el.authFeedback, "warning", "Oturum süreniz doldu, lütfen tekrar giriş yapın.");
+          return;
+        }
+
+        const data = sessionResult && sessionResult.data ? sessionResult.data : null;
+        const error = sessionResult ? sessionResult.error : null;
+
+        if (error) {
+          await clearLocalSessionSilently();
+          showSignedInUI(false);
+          if (isJwtAuthError(error)) {
+            setAlert(el.authFeedback, "warning", "Oturum süreniz doldu, lütfen tekrar giriş yapın.");
+          }
+          return;
+        }
+
+        if (!data || !data.session) {
           showSignedInUI(false);
           return;
         }
+
+        if (
+          typeof data.session.expires_at === "number" &&
+          data.session.expires_at * 1000 <= Date.now() + 15000
+        ) {
+          await clearLocalSessionSilently();
+          showSignedInUI(false);
+          setAlert(el.authFeedback, "warning", "Oturum süreniz doldu, lütfen tekrar giriş yapın.");
+          return;
+        }
+
         const allowed = await verifyModeratorAccess(data.session);
+        if (allowed === null) {
+          return;
+        }
         if (!allowed) {
-          await adminState.client.auth.signOut();
+          await clearLocalSessionSilently();
           showSignedInUI(false);
           setAlert(
             el.authFeedback,
@@ -781,8 +860,11 @@
         }
 
         const allowed = await verifyModeratorAccess(data.session);
+        if (allowed === null) {
+          return;
+        }
         if (!allowed) {
-          await adminState.client.auth.signOut();
+          await clearLocalSessionSilently();
           setAlert(
             el.authFeedback,
             "danger",
@@ -797,9 +879,7 @@
       }
 
       async function handleLogout() {
-        if (adminState.client) {
-          await adminState.client.auth.signOut();
-        }
+        await clearLocalSessionSilently();
         showSignedInUI(false);
         setAlert(el.adminFeedback, "", "");
       }
@@ -851,6 +931,7 @@
           .range(from, to);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Bekleyen yorumlar alınamadı: " + error.message);
           return;
         }
@@ -984,6 +1065,7 @@
           .eq("id", reviewId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "İşlem başarısız: " + error.message);
           return;
         }
@@ -1009,6 +1091,7 @@
           .range(from, to);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Bildirimler alınamadı: " + error.message);
           return;
         }
@@ -1161,6 +1244,7 @@
           .eq("id", reportId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Talep güncellenemedi: " + error.message);
           return;
         }
@@ -1182,6 +1266,7 @@
           .eq("id", reviewId);
 
         if (revErr) {
+          if (await handleExpiredModeratorSession(revErr)) { return; }
           setAlert(el.adminFeedback, "danger", "Yorum kaldırılamadı: " + revErr.message);
           return;
         }
@@ -1196,6 +1281,7 @@
           .eq("id", reportId);
 
         if (repErr) {
+          if (await handleExpiredModeratorSession(repErr)) { return; }
           setAlert(el.adminFeedback, "warning", "Yorum kaldırıldı ancak bildirim durumu güncellenemedi: " + repErr.message);
           return;
         }
@@ -1231,6 +1317,7 @@
         const { data, count, error } = await query;
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Onaylı yorumlar alınamadı: " + error.message);
           return;
         }
@@ -1654,6 +1741,7 @@
           .eq("id", reviewId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Onaylı yorum güncellenemedi: " + error.message);
           return;
         }
@@ -1676,6 +1764,7 @@
           .eq("id", reviewId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Yorum yayından kaldırılamadı: " + error.message);
           return;
         }
@@ -1697,6 +1786,7 @@
           .eq("id", reviewId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Onaylı yorum silinemedi: " + error.message);
           return;
         }
@@ -1727,6 +1817,7 @@
           );
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Klinik yanıtı kaydedilemedi: " + error.message);
           return;
         }
@@ -1800,6 +1891,7 @@
         el.singleClinicSubmitBtn.textContent = "Kliniği Kaydet";
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           if (error.code === "23505") {
             setAlert(el.singleClinicFeedback, "warning", "Bu ilçede aynı isimde bir klinik zaten kayıtlı.");
           } else {
@@ -1975,6 +2067,7 @@
                 .in("district", batchDistricts);
 
               if (lookupErr) {
+                if (await handleExpiredModeratorSession(lookupErr)) { return; }
                 throw new Error("Mevcut kayıt kontrolü başarısız: " + lookupErr.message);
               }
 
@@ -1993,11 +2086,13 @@
               if (newOnly.length > 0) {
                 const { error: retryErr } = await adminState.client.from("clinics").insert(newOnly);
                 if (retryErr) {
+                  if (await handleExpiredModeratorSession(retryErr)) { return; }
                   throw new Error("Paket " + (i + 1) + " aktarılamadı: " + retryErr.message);
                 }
                 insertedCount += newOnly.length;
               }
             } else {
+              if (await handleExpiredModeratorSession(error)) { return; }
               throw new Error("Paket " + (i + 1) + " aktarılamadı: " + error.message);
             }
 
@@ -2107,6 +2202,7 @@
         const { data, count, error } = await query;
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Klinik listesi alınamadı: " + error.message);
           return;
         }
@@ -2349,6 +2445,7 @@
         uiRefs.saveBtn.textContent = "Değişiklikleri Kaydet";
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           if (error.code === "23505") {
             setAlert(uiRefs.cardAlert, "warning", "Bu ilçede aynı isimde başka bir klinik zaten kayıtlı.");
           } else {
@@ -2378,6 +2475,7 @@
           .eq("id", clinicId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Klinik silinemedi: " + error.message);
           return;
         }
@@ -2398,6 +2496,7 @@
           .range(from, to);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           const msg = String(error.message || "");
           if (error.code === "42P01" || error.code === "PGRST205" || msg.includes("clinic_suggestions")) {
             el.suggestionsSummary.textContent = "Tablo kurulumu bekleniyor";
@@ -2521,6 +2620,7 @@
         });
 
         if (insertErr && insertErr.code !== "23505") {
+          if (await handleExpiredModeratorSession(insertErr)) { return; }
           setAlert(el.adminFeedback, "danger", "Klinik eklenemedi: " + insertErr.message);
           return;
         }
@@ -2535,6 +2635,7 @@
           .eq("id", sug.id);
 
         if (updErr) {
+          if (await handleExpiredModeratorSession(updErr)) { return; }
           setAlert(el.adminFeedback, "warning", "Klinik işlendi ancak öneri durumu güncellenemedi: " + updErr.message);
           return;
         }
@@ -2561,6 +2662,7 @@
           .eq("id", suggestionId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Öneri reddedilemedi: " + error.message);
           return;
         }
@@ -2587,6 +2689,7 @@
         const { data, count, error } = await query;
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           el.feedbackList.textContent = "";
           if (error.code === "42P01" || error.code === "PGRST205") {
             el.feedbackSummary.textContent = "Görüş/öneri tablosu henüz oluşturulmamış.";
@@ -2759,6 +2862,7 @@
           .eq("id", feedbackId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Görüş durumu güncellenemedi: " + error.message);
           return;
         }
@@ -2782,6 +2886,7 @@
           .eq("id", feedbackId);
 
         if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
           setAlert(el.adminFeedback, "danger", "Görüş/öneri kaydı silinemedi: " + error.message);
           return;
         }

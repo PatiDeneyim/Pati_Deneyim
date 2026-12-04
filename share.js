@@ -95,6 +95,59 @@
     );
   }
 
+  function isJwtAuthError(error) {
+    if (!error) {
+      return false;
+    }
+    const text = [error.message, error.details, error.hint, error.code]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase("en-US");
+    return (
+      text.includes("jwt expired") ||
+      text.includes("invalid jwt") ||
+      text.includes("refresh_token") ||
+      text.includes("pgrst301") ||
+      text.includes("pgrst303")
+    );
+  }
+
+  async function clearExpiredLocalSession(client) {
+    if (!client || !client.auth || typeof client.auth.signOut !== "function") {
+      return;
+    }
+    try {
+      await client.auth.signOut({ scope: "local" });
+    } catch (_err) {
+      // Yerel oturum temizlenemezse akışı kesme
+    }
+  }
+
+  async function cleanupStaleSessionOnInit(client) {
+    if (!client || !client.auth || typeof client.auth.getSession !== "function") {
+      return;
+    }
+    try {
+      const res = await client.auth.getSession();
+      const session = res && res.data ? res.data.session : null;
+      if ((res && res.error && isJwtAuthError(res.error)) ||
+          (session && typeof session.expires_at === "number" && session.expires_at * 1000 <= Date.now() + 15000)) {
+        await clearExpiredLocalSession(client);
+      }
+    } catch (_err) {
+      await clearExpiredLocalSession(client);
+    }
+  }
+
+  async function runWithJwtRecovery(operation) {
+    const first = await operation();
+    if (first && first.error && isJwtAuthError(first.error)) {
+      await clearExpiredLocalSession(state.client);
+      return await operation();
+    }
+    return first;
+  }
+
   function setAlert(el, type, message) {
     if (!message) {
       el.className = "alert hidden";
@@ -265,13 +318,15 @@
     const allRows = [];
 
     for (let from = 0; from < maxRows; from += batchSize) {
-      const { data, error } = await state.client
-        .from("clinics")
-        .select(CLINIC_SELECT_COLUMNS)
-        .eq("city", "İzmir")
-        .eq("is_active", true)
-        .order("name", { ascending: true })
-        .range(from, from + batchSize - 1);
+      const { data, error } = await runWithJwtRecovery(function () {
+        return state.client
+          .from("clinics")
+          .select(CLINIC_SELECT_COLUMNS)
+          .eq("city", "İzmir")
+          .eq("is_active", true)
+          .order("name", { ascending: true })
+          .range(from, from + batchSize - 1);
+      });
 
       if (error || !Array.isArray(data)) {
         return null;
@@ -325,14 +380,16 @@
       return;
     }
 
-    const { data, error } = await state.client
-      .from("clinics")
-      .select(CLINIC_SELECT_COLUMNS)
-      .eq("city", "İzmir")
-      .eq("district", district)
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-      .limit(250);
+    const { data, error } = await runWithJwtRecovery(function () {
+      return state.client
+        .from("clinics")
+        .select(CLINIC_SELECT_COLUMNS)
+        .eq("city", "İzmir")
+        .eq("district", district)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .limit(250);
+    });
 
     if (error || !Array.isArray(data)) {
       renderClinicSelectOptions(district, [], preselect);
@@ -517,7 +574,9 @@
       submitLabelSpan.textContent = "Gönderiliyor...";
     }
 
-    const { error: revErr } = await state.client.from("reviews").insert(payload);
+    const { error: revErr } = await runWithJwtRecovery(function () {
+      return state.client.from("reviews").insert(payload);
+    });
 
     if (revErr) {
       els.reviewSubmitBtn.disabled = false;
@@ -530,14 +589,16 @@
 
     let suggestionMsg = "";
     if (manualInfo.isManual) {
-      const { error: sugErr } = await state.client.from("clinic_suggestions").insert({
-        name: manualInfo.name,
-        city: "İzmir",
-        district: payload.district,
-        neighborhood: manualInfo.neighborhood || null,
-        is_24_7: payload.is_24_7_visit,
-        suggestion_note: manualInfo.note || "Deneyim paylaşım formundan elle girilen klinik önerisi.",
-        status: "pending"
+      const { error: sugErr } = await runWithJwtRecovery(function () {
+        return state.client.from("clinic_suggestions").insert({
+          name: manualInfo.name,
+          city: "İzmir",
+          district: payload.district,
+          neighborhood: manualInfo.neighborhood || null,
+          is_24_7: payload.is_24_7_visit,
+          suggestion_note: manualInfo.note || "Deneyim paylaşım formundan elle girilen klinik önerisi.",
+          status: "pending"
+        });
       });
 
       if (sugErr) {
@@ -676,6 +737,7 @@
     if (state.isConfigured) {
       state.client = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
       els.configBanner.classList.add("hidden");
+      await cleanupStaleSessionOnInit(state.client);
     } else {
       els.configBanner.classList.remove("hidden");
     }

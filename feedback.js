@@ -83,6 +83,59 @@
     );
   }
 
+  function isJwtAuthError(error) {
+    if (!error) {
+      return false;
+    }
+    const text = [error.message, error.details, error.hint, error.code]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase("en-US");
+    return (
+      text.includes("jwt expired") ||
+      text.includes("invalid jwt") ||
+      text.includes("refresh_token") ||
+      text.includes("pgrst301") ||
+      text.includes("pgrst303")
+    );
+  }
+
+  async function clearExpiredLocalSession(client) {
+    if (!client || !client.auth || typeof client.auth.signOut !== "function") {
+      return;
+    }
+    try {
+      await client.auth.signOut({ scope: "local" });
+    } catch (_err) {
+      // Yerel oturum temizlenemezse akışı kesme
+    }
+  }
+
+  async function cleanupStaleSessionOnInit(client) {
+    if (!client || !client.auth || typeof client.auth.getSession !== "function") {
+      return;
+    }
+    try {
+      const res = await client.auth.getSession();
+      const session = res && res.data ? res.data.session : null;
+      if ((res && res.error && isJwtAuthError(res.error)) ||
+          (session && typeof session.expires_at === "number" && session.expires_at * 1000 <= Date.now() + 15000)) {
+        await clearExpiredLocalSession(client);
+      }
+    } catch (_err) {
+      await clearExpiredLocalSession(client);
+    }
+  }
+
+  async function runWithJwtRecovery(operation) {
+    const first = await operation();
+    if (first && first.error && isJwtAuthError(first.error)) {
+      await clearExpiredLocalSession(state.client);
+      return await operation();
+    }
+    return first;
+  }
+
   function setAlert(el, type, message) {
     if (!el) {
       return;
@@ -261,9 +314,11 @@
 
     els.submitBtn.disabled = true;
 
-    let { error } = await state.client
-      .from("platform_feedback")
-      .insert(payload);
+    let { error } = await runWithJwtRecovery(function () {
+      return state.client
+        .from("platform_feedback")
+        .insert(payload);
+    });
 
     if (
       error &&
@@ -274,9 +329,11 @@
       const retryPayload = Object.assign({}, payload, {
         feedback_type: FEEDBACK_TYPE_LABELS[feedbackType]
       });
-      const retryRes = await state.client
-        .from("platform_feedback")
-        .insert(retryPayload);
+      const retryRes = await runWithJwtRecovery(function () {
+        return state.client
+          .from("platform_feedback")
+          .insert(retryPayload);
+      });
       error = retryRes.error;
     }
 
@@ -335,7 +392,7 @@
     }
   }
 
-  function init() {
+  async function init() {
     cacheElements();
     updateCharCounter();
     bindEvents();
@@ -344,6 +401,7 @@
     if (state.isConfigured) {
       state.client = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
       els.configBanner.classList.add("hidden");
+      await cleanupStaleSessionOnInit(state.client);
     } else {
       els.configBanner.classList.remove("hidden");
     }

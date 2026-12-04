@@ -106,6 +106,59 @@
     );
   }
 
+  function isJwtAuthError(error) {
+    if (!error) {
+      return false;
+    }
+    const text = [error.message, error.details, error.hint, error.code]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase("en-US");
+    return (
+      text.includes("jwt expired") ||
+      text.includes("invalid jwt") ||
+      text.includes("refresh_token") ||
+      text.includes("pgrst301") ||
+      text.includes("pgrst303")
+    );
+  }
+
+  async function clearExpiredLocalSession(client) {
+    if (!client || !client.auth || typeof client.auth.signOut !== "function") {
+      return;
+    }
+    try {
+      await client.auth.signOut({ scope: "local" });
+    } catch (_err) {
+      // Yerel oturum temizlenemezse akışı kesme
+    }
+  }
+
+  async function cleanupStaleSessionOnInit(client) {
+    if (!client || !client.auth || typeof client.auth.getSession !== "function") {
+      return;
+    }
+    try {
+      const res = await client.auth.getSession();
+      const session = res && res.data ? res.data.session : null;
+      if ((res && res.error && isJwtAuthError(res.error)) ||
+          (session && typeof session.expires_at === "number" && session.expires_at * 1000 <= Date.now() + 15000)) {
+        await clearExpiredLocalSession(client);
+      }
+    } catch (_err) {
+      await clearExpiredLocalSession(client);
+    }
+  }
+
+  async function runWithJwtRecovery(operation) {
+    const first = await operation();
+    if (first && first.error && isJwtAuthError(first.error)) {
+      await clearExpiredLocalSession(state.client);
+      return await operation();
+    }
+    return first;
+  }
+
   function populateStaticOptions() {
     if (!DATA) {
       return;
@@ -515,21 +568,25 @@
     }
 
     const cols = state.hasPhoneColumn ? CLINIC_LOOKUP_COLUMNS_WITH_PHONE : CLINIC_LOOKUP_COLUMNS;
-    let response = await state.client
-      .from("clinics")
-      .select(cols)
-      .eq("city", "İzmir")
-      .eq("is_active", true)
-      .in("district", districts);
-
-    if (response.error && state.hasPhoneColumn) {
-      state.hasPhoneColumn = false;
-      response = await state.client
+    let response = await runWithJwtRecovery(function () {
+      return state.client
         .from("clinics")
-        .select(CLINIC_LOOKUP_COLUMNS)
+        .select(cols)
         .eq("city", "İzmir")
         .eq("is_active", true)
         .in("district", districts);
+    });
+
+    if (response.error && state.hasPhoneColumn) {
+      state.hasPhoneColumn = false;
+      response = await runWithJwtRecovery(function () {
+        return state.client
+          .from("clinics")
+          .select(CLINIC_LOOKUP_COLUMNS)
+          .eq("city", "İzmir")
+          .eq("is_active", true)
+          .in("district", districts);
+      });
     }
 
     if (!response.error && Array.isArray(response.data)) {
@@ -553,36 +610,36 @@
     const from = (state.currentPage - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
-    let query = state.client
-      .from("reviews")
-      .select(REVIEW_PUBLIC_COLUMNS, { count: "exact" })
-      .eq("city", "İzmir")
-      .eq("status", "approved");
+    const { data, count, error } = await runWithJwtRecovery(function () {
+      let query = state.client
+        .from("reviews")
+        .select(REVIEW_PUBLIC_COLUMNS, { count: "exact" })
+        .eq("city", "İzmir")
+        .eq("status", "approved");
 
-    if (state.filters.district) {
-      query = query.eq("district", state.filters.district);
-    }
-    if (state.filters.pet_type) {
-      query = query.eq("pet_type", state.filters.pet_type);
-    }
-    if (state.filters.is_24_7) {
-      query = query.eq("is_24_7_visit", true);
-    }
-    if (state.filters.search) {
-      query = query.ilike("clinic_name", "%" + state.filters.search + "%");
-    }
+      if (state.filters.district) {
+        query = query.eq("district", state.filters.district);
+      }
+      if (state.filters.pet_type) {
+        query = query.eq("pet_type", state.filters.pet_type);
+      }
+      if (state.filters.is_24_7) {
+        query = query.eq("is_24_7_visit", true);
+      }
+      if (state.filters.search) {
+        query = query.ilike("clinic_name", "%" + state.filters.search + "%");
+      }
 
-    if (state.filters.sort === "highest") {
-      query = query
-        .order("overall_score", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false });
-    } else {
-      query = query.order("created_at", { ascending: false });
-    }
+      if (state.filters.sort === "highest") {
+        query = query
+          .order("overall_score", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false });
+      } else {
+        query = query.order("created_at", { ascending: false });
+      }
 
-    query = query.range(from, to);
-
-    const { data, count, error } = await query;
+      return query.range(from, to);
+    });
 
     if (error) {
       els.resultsSummary.textContent = "Veri alınamadı";
@@ -666,13 +723,15 @@
     els.reportSubmitBtn.disabled = true;
     els.reportSubmitBtn.textContent = "Gönderiliyor...";
 
-    const { error } = await state.client.from("takedown_reports").insert({
-      review_id: reviewId,
-      report_type: reportType,
-      reporter_role: reporterRole,
-      contact_note: contactNote || null,
-      reason_text: reasonText,
-      status: "open"
+    const { error } = await runWithJwtRecovery(function () {
+      return state.client.from("takedown_reports").insert({
+        review_id: reviewId,
+        report_type: reportType,
+        reporter_role: reporterRole,
+        contact_note: contactNote || null,
+        reason_text: reasonText,
+        status: "open"
+      });
     });
 
     els.reportSubmitBtn.disabled = false;
@@ -855,11 +914,13 @@
     if (!state.isConfigured || !els.homeClinicCountWrap || !els.homeClinicCount) {
       return;
     }
-    const { count, error } = await state.client
-      .from("clinics")
-      .select("id", { count: "exact", head: true })
-      .eq("city", "İzmir")
-      .eq("is_active", true);
+    const { count, error } = await runWithJwtRecovery(function () {
+      return state.client
+        .from("clinics")
+        .select("id", { count: "exact", head: true })
+        .eq("city", "İzmir")
+        .eq("is_active", true);
+    });
 
     if (!error && typeof count === "number") {
       els.homeClinicCount.textContent = count.toLocaleString("tr-TR");
@@ -867,7 +928,7 @@
     }
   }
 
-  function init() {
+  async function init() {
     cacheElements();
     populateStaticOptions();
     applyInitialUrlParams();
@@ -878,6 +939,7 @@
     if (state.isConfigured) {
       state.client = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
       els.configBanner.classList.add("hidden");
+      await cleanupStaleSessionOnInit(state.client);
       loadActiveClinicCount();
     } else {
       els.configBanner.classList.remove("hidden");
