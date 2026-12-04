@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="İzmir ili ve ilçelerindeki veteriner klinikleri için deneyiminizi paylaşın; listede olmayan klinikleri önerin.">
+  <link rel="icon" type="image/svg+xml" href="gorseller/pati_deneyim_log.svg">
+  <title>Deneyim Paylaş — PatiDeneyim İzmir</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("patideneyim_theme");
+        if (t !== "dark" && t !== "light") {
+          t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=20261204-4">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container app-header-inner">
+      <div class="app-header-top">
+        <a href="index.html" class="brand-logo-link" aria-label="PatiDeneyim Ana Sayfa">
+          <img
+            src="gorseller/pati_deneyim_log.svg"
+            alt="PatiDeneyim — İzmir Veteriner Rehberi"
+            class="brand-logo"
+            width="160"
+            height="40"
+          >
+        </a>
+
+        <div class="app-header-actions">
+          <button type="button" class="app-nav-btn theme-toggle-btn" data-theme-toggle aria-pressed="false" aria-label="Karanlık moda geç">
+            <svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="theme-icon theme-icon-sun hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <span class="theme-toggle-label">Karanlık Mod</span>
+          </button>
+          <a class="app-nav-btn app-nav-cta" href="deneyim-paylas.html" aria-current="page">
+            <span class="pati-icon pati-icon-chat" aria-hidden="true"></span>
+            <span>Deneyim Paylaş</span>
+          </a>
+        </div>
+      </div>
+
+      <nav class="app-nav" aria-label="Ana gezinme">
+        <a class="app-nav-btn" href="index.html">
+          <span class="pati-icon pati-icon-star" aria-hidden="true"></span>
+          <span>Deneyimler</span>
+        </a>
+        <a class="app-nav-btn" href="klinikler.html">
+          <span class="pati-icon pati-icon-pin" aria-hidden="true"></span>
+          <span>Veteriner Ara</span>
+        </a>
+        <a class="app-nav-btn" href="gorus-oneri.html">
+          <span class="pati-icon pati-icon-chat" aria-hidden="true"></span>
+          <span>Görüş Bildir</span>
+        </a>
+        <button type="button" id="open-legal-modal-btn" class="app-nav-btn" data-open-legal-modal>
+          <span class="pati-icon pati-icon-shield" aria-hidden="true"></span>
+          <span>Yasal Uyarı</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="hero-block" aria-labelledby="share-hero-heading">
+      <h1 id="share-hero-heading" class="hero-title">Deneyiminizi Paylaşın</h1>
+      <p class="hero-lead">
+        İzmir ilçelerindeki veteriner klinikleriyle ilgili gözlem ve değerlendirmelerinizi 7 isteğe bağlı
+        kategoride paylaşın. Aradığınız klinik listede yoksa bilgilerini elle girerek moderatör onayına önerebilirsiniz.
+      </p>
+    </section>
+
+    <div id="share-config-banner" class="alert alert-warning hidden" role="status">
+      <strong>Kurulum Bilgisi:</strong> Veritabanı bağlantısı henüz yapılandırılmadı.
+      <code>share.js</code> içindeki <code>SUPABASE_CONFIG</code> alanını kendi Supabase Proje URL ve
+      anon anahtarınızla güncelleyerek canlı gönderimi etkinleştirebilirsiniz.
+    </div>
+
+    <section id="review-form-section" class="card" aria-labelledby="form-heading">
+      <div class="section-header">
+        <h2 id="form-heading">Yeni Deneyim Formu (İzmir)</h2>
+        <span class="muted">Yalnızca metin ve puanlama — fotoğraf/belge yüklemesi kapalıdır</span>
+      </div>
+
+      <div class="alert alert-info stack-sm" role="note">
+        <div>
+          <strong>Yayınlama Kuralları ve Yasal Sorumluluk Bilgilendirmesi:</strong>
+          <ul>
+            <li>Gönderilen tüm deneyimler varsayılan olarak <strong>onay bekliyor (pending)</strong> durumunda kaydedilir ve moderasyon kontrolünden geçtikten sonra yayınlanır.</li>
+            <li><strong>Hakaret, küfür, tehdit ve suç isnadı</strong> ("dolandırıcı", "katil", "hırsız" vb. kesinleşmemiş suçlamalar) içeren metinler kabul edilmez; yalnızca gözlemlenen olgulara dayalı deneyimler paylaşılmalıdır.</li>
+            <li><strong>Kişisel veri paylaşımı yasaktır:</strong> Veteriner hekimlerin veya üçüncü kişilerin tam ad-soyadı, telefon numarası, T.C. kimlik numarası, açık adresi, e-posta adresi veya IBAN bilgisi yazılmamalıdır.</li>
+            <li>Paylaşılan içeriğin doğruluğundan ve doğabilecek hukuki sorumluluktan gönderen kişi sorumludur. Klinikler her yorum için cevap hakkı ve kaldırma incelemesi talep edebilir.</li>
+          </ul>
+        </div>
+      </div>
+
+      <form id="review-form" class="stack-md" novalidate style="margin-top: 1rem;">
+        <div class="form-grid">
+          <div class="field">
+            <label for="review-district">İzmir İlçesi <span class="req-mark">*</span></label>
+            <select id="review-district" name="district" required>
+              <option value="">İlçe seçiniz...</option>
+              <option value="__all__">Tümü (Tüm İzmir Klinikleri)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="review-clinic-select">Veteriner Kliniği Seçin <span class="req-mark">*</span></label>
+            <select id="review-clinic-select" name="clinic_id" disabled>
+              <option value="">Önce ilçe seçiniz...</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="review-pet-type">Hayvan Türü <span class="req-mark">*</span></label>
+            <select id="review-pet-type" name="pet_type" required>
+              <option value="">Tür seçiniz...</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="review-visit-period">Ziyaret Dönemi (İsteğe Bağlı)</label>
+            <input type="month" id="review-visit-period" name="visit_period">
+          </div>
+
+          <div class="field">
+            <label for="review-alias">Rumuz (İsteğe Bağlı)</label>
+            <input
+              type="text"
+              id="review-alias"
+              name="author_alias"
+              maxlength="40"
+              placeholder="Örn: Karşıyakalı Pati Dostu"
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="field">
+            <label class="checkbox-inline" for="review-is-24-7">
+              <input type="checkbox" id="review-is-24-7" name="is_24_7_visit">
+              <span>7/24 açık / acil nöbet hizmeti alındı</span>
+            </label>
+          </div>
+        </div>
+
+        <label class="checkbox-card" for="manual-clinic-toggle">
+          <input type="checkbox" id="manual-clinic-toggle" name="manual_clinic_toggle">
+          <span>
+            <strong>Aradığım veteriner listede yok</strong> — klinik bilgilerini elle girmek ve dizine eklenmesi için moderatöre önermek istiyorum.
+          </span>
+        </label>
+
+        <div id="manual-clinic-fields" class="card hidden" style="box-shadow: none; background: var(--surface-alt);">
+          <div class="section-header" style="margin-bottom: 0.75rem;">
+            <h3 style="margin: 0; font-size: 1.02rem;">Listede Olmayan Kliniği Elle Gir</h3>
+            <span class="muted">Moderatör onayına klinik önerisi olarak da iletilir</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="manual-clinic-name">Klinik Adı <span class="req-mark">*</span></label>
+              <input
+                type="text"
+                id="manual-clinic-name"
+                name="manual_clinic_name"
+                maxlength="120"
+                placeholder="Örn: Ege Pati Veteriner Kliniği"
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="field">
+              <label for="manual-clinic-neighborhood">Semt / Mahalle / Kurumsal Adres (İsteğe Bağlı)</label>
+              <input
+                type="text"
+                id="manual-clinic-neighborhood"
+                name="manual_clinic_neighborhood"
+                maxlength="80"
+                placeholder="Örn: Kazımdirik Mah. / Bostanlı"
+                autocomplete="off"
+              >
+            </div>
+          </div>
+          <div class="field" style="margin-top: 0.75rem;">
+            <label for="manual-clinic-note">Klinik Hakkında Kısa Not (İsteğe Bağlı)</label>
+            <input
+              type="text"
+              id="manual-clinic-note"
+              name="manual_clinic_note"
+              maxlength="300"
+              placeholder="Örn: Poliklinik / yeni açılan şube bilgisi"
+              autocomplete="off"
+            >
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">Çok Kategorili Puanlama (İsteğe Bağlı — 1 = Çok Yetersiz, 5 = Çok İyi; deneyimlemediğiniz kategorileri "Boş" bırakabilirsiniz)</span>
+          <div class="ratings-grid">
+            <fieldset class="rating-fieldset">
+              <legend>1. Ön Bilgilendirme ve Ücret Şeffaflığı</legend>
+              <p class="rating-desc">
+                İşlem ve tetkiklere başlamadan önce olası maliyet, alternatifler ve ek ücretler hakkında açık ve anlaşılır bilgi verilip verilmediğini değerlendirir.
+              </p>
+              <div class="rating-options">
+                <span class="rating-pill"><input type="radio" id="fee-empty" name="rating_fee_transparency" value="" checked><label for="fee-empty" title="Deneyimlemedim / Boş bırak">Boş</label></span>
+                <span class="rating-pill"><input type="radio" id="fee-1" name="rating_fee_transparency" value="1"><label for="fee-1">1</label></span>
+                <span class="rating-pill"><input type="radio" id="fee-2" name="rating_fee_transparency" value="2"><label for="fee-2">2</label></span>
+                <span class="rating-pill"><input type="radio" id="fee-3" name="rating_fee_transparency" value="3"><label for="fee-3">3</label></span>
+                <span class="rating-pill"><input type="radio" id="fee-4" name="rating_fee_transparency" value="4"><label for="fee-4">4</label></span>
+                <span class="rating-pill"><input type="radio" id="fee-5" name="rating_fee_transparency" value="5"><label for="fee-5">5</label></span>
+              </div>
+            </fieldset>
+
+            <fieldset class="rating-fieldset">
+              <legend>2. Maliyet ve Ücretlendirme Makullüğü</legend>
+              <p class="rating-desc">
+                Talep edilen ücretlerin işlem öncesi paylaşılan bilgiyle tutarlılığını ve yapılan hizmet karşılığındaki genel maliyet algısını yansıtır.
+              </p>
+              <div class="rating-options">
+                <span class="rating-pill"><input type="radio" id="cost-empty" name="rating_cost_fairness" value="" checked><label for="cost-empty" title="Deneyimlemedim / Boş bırak">Boş</label></span>
+                <span class="rating-pill"><input type="radio" id="cost-1" name="rating_cost_fairness" value="1"><label for="cost-1">1</label></span>
+                <span class="rating-pill"><input type="radio" id="cost-2" name="rating_cost_fairness" value="2"><label for="cost-2">2</label></span>
+                <span class="rating-pill"><input type="radio" id="cost-3" name="rating_cost_fairness" value="3"><label for="cost-3">3</label></span>
+                <span class="rating-pill"><input type="radio" id="cost-4" name="rating_cost_fairness" value="4"><label for="cost-4">4</label></span>
+                <span class="rating-pill"><input type="radio" id="cost-5" name="rating_cost_fairness" value="5"><label for="cost-5">5</label></span>
+              </div>
+            </fieldset>
+
+            <fieldset class="rating-fieldset">
+              <legend>3. Tetkik ve Tedavi Gerekçelendirmesi</legend>
+              <p class="rating-desc">
+                İstenen tahlil, görüntüleme, ilaç veya müdahalelerin neden gerekli olduğunun hayvan sahibine tıbbi gerekçe ve seçenekleriyle anlaşılır biçimde açıklanma düzeyini ölçer.
+              </p>
+              <div class="rating-options">
+                <span class="rating-pill"><input type="radio" id="treat-empty" name="rating_treatment_justification" value="" checked><label for="treat-empty" title="Deneyimlemedim / Boş bırak">Boş</label></span>
+                <span class="rating-pill"><input type="radio" id="treat-1" name="rating_treatment_justification" value="1"><label for="treat-1">1</label></span>
+                <span class="rating-pill"><input type="radio" id="treat-2" name="rating_treatment_justification" value="2"><label for="treat-2">2</label></span>
+                <span class="rating-pill"><input type="radio" id="treat-3" name="rating_treatment_justification" value="3"><label for="treat-3">3</label></span>
+                <span class="rating-pill"><input type="radio" id="treat-4" name="rating_treatment_justification" value="4"><label for="treat-4">4</label></span>
+                <span class="rating-pill"><input type="radio" id="treat-5" name="rating_treatment_justification" value="5"><label for="treat-5">5</label></span>
+              </div>
+            </fieldset>
+
+            <fieldset class="rating-fieldset">
+              <legend>4. Sokak Hayvanlarına Yaklaşım ve Destek</legend>
+              <p class="rating-desc">
+                Yaralı, hasta veya bakıma muhtaç sokak hayvanlarına kabul, ilk müdahale, aciliyet ve destek süreçlerinde gösterilen tutumu değerlendirir.
+              </p>
+              <div class="rating-options">
+                <span class="rating-pill"><input type="radio" id="stray-empty" name="rating_stray_support" value="" checked><label for="stray-empty" title="Deneyimlemedim / Boş bırak">Boş</label></span>
+                <span class="rating-pill"><input type="radio" id="stray-1" name="rating_stray_support" value="1"><label for="stray-1">1</label></span>
+                <span class="rating-pill"><input type="radio" id="stray-2" name="rating_stray_support" value="2"><label for="stray-2">2</label></span>
+                <span class="rating-pill"><input type="radio" id="stray-3" name="rating_stray_support" value="3"><label for="stray-3">3</label></span>
+                <span class="rating-pill"><input type="radio" id="stray-4" name="rating_stray_support" value="4"><label for="stray-4">4</label></span>
+                <span class="rating-pill"><input type="radio" id="stray-5" name="rating_stray_support" value="5"><label for="stray-5">5</label></span>
+              </div>
+            </fieldset>
+
+            <fieldset class="rating-fieldset">
+              <legend>5. Hayvana Yaklaşım, Sabır ve Özen</legend>
+              <p class="rating-desc">
+                Muayene ve uygulama sırasında hayvana nazik, sakin, korku/acı yönetimini gözeten ve aceleye getirmeyen bir tavır sergilenip sergilenmediğini gösterir.
+              </p>
+              <div class="rating-options">
+                <span class="rating-pill"><input type="radio" id="app-empty" name="rating_animal_approach" value="" checked><label for="app-empty" title="Deneyimlemedim / Boş bırak">Boş</label></span>
+                <span class="rating-pill"><input type="radio" id="app-1" name="rating_animal_approach" value="1"><label for="app-1">1</label></span>
+                <span class="rating-pill"><input type="radio" id="app-2" name="rating_animal_approach" value="2"><label for="app-2">2</label></span>
+                <span class="rating-pill"><input type="radio" id="app-3" name="rating_animal_approach" value="3"><label for="app-3">3</label></span>
+                <span class="rating-pill"><input type="radio" id="app-4" name="rating_animal_approach" value="4"><label for="app-4">4</label></span>
+                <span class="rating-pill"><input type="radio" id="app-5" name="rating_animal_approach" value="5"><label for="app-5">5</label></span>
+              </div>
+            </fieldset>
+
+            <fieldset class="rating-fieldset">
+              <legend>6. İletişim ve Süreç Bilgilendirmesi</legend>
+              <p class="rating-desc">
+                Muayene, yatış veya operasyon süreçlerinde sorulan sorulara yanıt verilme kalitesini, anlaşılır dili ve süreç hakkında düzenli bilgilendirmeyi yansıtır.
+              </p>
+              <div class="rating-options">
+                <span class="rating-pill"><input type="radio" id="comm-empty" name="rating_communication" value="" checked><label for="comm-empty" title="Deneyimlemedim / Boş bırak">Boş</label></span>
+                <span class="rating-pill"><input type="radio" id="comm-1" name="rating_communication" value="1"><label for="comm-1">1</label></span>
+                <span class="rating-pill"><input type="radio" id="comm-2" name="rating_communication" value="2"><label for="comm-2">2</label></span>
+                <span class="rating-pill"><input type="radio" id="comm-3" name="rating_communication" value="3"><label for="comm-3">3</label></span>
+                <span class="rating-pill"><input type="radio" id="comm-4" name="rating_communication" value="4"><label for="comm-4">4</label></span>
+                <span class="rating-pill"><input type="radio" id="comm-5" name="rating_communication" value="5"><label for="comm-5">5</label></span>
+              </div>
+            </fieldset>
+
+            <fieldset class="rating-fieldset">
+              <legend>7. Klinik Hijyeni, Düzen ve Bekleme Yönetimi</legend>
+              <p class="rating-desc">
+                Muayene ve bekleme alanlarının temizliği, koku/hijyen düzeni, randevu akışı ve acil durumlarda bekleme süresinin yönetilme biçimini puanlar.
+              </p>
+              <div class="rating-options">
+                <span class="rating-pill"><input type="radio" id="hyg-empty" name="rating_hygiene_equipment" value="" checked><label for="hyg-empty" title="Deneyimlemedim / Boş bırak">Boş</label></span>
+                <span class="rating-pill"><input type="radio" id="hyg-1" name="rating_hygiene_equipment" value="1"><label for="hyg-1">1</label></span>
+                <span class="rating-pill"><input type="radio" id="hyg-2" name="rating_hygiene_equipment" value="2"><label for="hyg-2">2</label></span>
+                <span class="rating-pill"><input type="radio" id="hyg-3" name="rating_hygiene_equipment" value="3"><label for="hyg-3">3</label></span>
+                <span class="rating-pill"><input type="radio" id="hyg-4" name="rating_hygiene_equipment" value="4"><label for="hyg-4">4</label></span>
+                <span class="rating-pill"><input type="radio" id="hyg-5" name="rating_hygiene_equipment" value="5"><label for="hyg-5">5</label></span>
+              </div>
+            </fieldset>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="review-text">Deneyim Metni <span class="req-mark">*</span></label>
+          <textarea
+            id="review-text"
+            name="experience_text"
+            minlength="20"
+            maxlength="1500"
+            required
+            placeholder="Klinikte aldığınız hizmete dair gözlemlerinizi (ön bilgilendirme, ücretlendirme, tedavi açıklamaları, hijyen, hayvana ve sokak hayvanlarına yaklaşım) kişisel veri ve hakaret içermeden yazınız (en az 20 karakter)."
+          ></textarea>
+          <div id="review-char-counter" class="char-counter">0 / 1500</div>
+        </div>
+
+        <div class="stack-sm">
+          <label class="checkbox-card" for="accept-guidelines">
+            <input type="checkbox" id="accept-guidelines" name="accept_guidelines" required>
+            <span>
+              Paylaşımımın hakaret, küfür, tehdit ve kesinleşmemiş suç isnadı içermediğini; yalnızca
+              kişisel deneyimimi aktardığımı, içeriğin hukuki sorumluluğunun tarafıma ait olduğunu ve
+              yayınlanmadan önce moderasyon onayına tabi olacağını kabul ediyorum. <span class="req-mark">*</span>
+            </span>
+          </label>
+
+          <label class="checkbox-card" for="accept-no-pii">
+            <input type="checkbox" id="accept-no-pii" name="accept_no_pii" required>
+            <span>
+              Metinde ve rumuzda hiçbir kişiye ait T.C. kimlik numarası, telefon numarası, e-posta adresi,
+              açık adres, IBAN veya üçüncü kişileri hedef gösteren kişisel veri paylaşmadığımı onaylıyorum. <span class="req-mark">*</span>
+            </span>
+          </label>
+        </div>
+
+        <div id="review-form-feedback" class="alert hidden" role="alert"></div>
+
+        <div class="form-actions">
+          <button type="submit" id="review-submit-btn" class="btn btn-primary">
+            <span class="pati-icon pati-icon-chat" aria-hidden="true"></span>
+            <span>Deneyimi İncelemeye Gönder</span>
+          </button>
+          <a href="index.html" class="btn btn-secondary">Onaylı Deneyimlere Dön</a>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div id="legal-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="legal-modal-title">Amaç &amp; Yasal Uyarı</h3>
+        <button type="button" id="close-legal-modal" class="btn btn-secondary btn-sm" aria-label="Kapat">Kapat</button>
+      </div>
+      <div class="stack-sm legal-modal-body">
+        <div>
+          <strong>1. Platformun Amacı</strong>
+          <p class="muted" style="margin: 0.25rem 0 0;">
+            PatiDeneyim, İzmir ili ve ilçelerindeki veteriner klinikleri hakkında hayvan sahiplerinin ve gönüllülerin
+            yaşadıkları hizmet deneyimlerini paylaşmalarına olanak tanıyan bağımsız bir topluluk rehberidir.
+            Tıbbi tanı, tedavi önerisi veya acil yönlendirme hizmeti sunmaz.
+          </p>
+        </div>
+        <div>
+          <strong>2. Ön Moderasyon ve Hukuki Sorumluluk</strong>
+          <p class="muted" style="margin: 0.25rem 0 0;">
+            Gönderilen tüm deneyimler varsayılan olarak <strong>onay bekliyor (pending)</strong> durumunda kaydedilir ve
+            moderasyon incelemesinden sonra yayınlanır. Paylaşılan görüş ve beyanların doğruluğundan ile doğabilecek
+            hukuki sorumluluktan içeriği gönderen kullanıcı sorumludur.
+          </p>
+        </div>
+        <div>
+          <strong>3. Yasaklı İçerik ve Kişisel Veri Koruması</strong>
+          <ul class="legal-list">
+            <li>Hakaret, küfür, tehdit ve kesinleşmemiş suç isnadı içeren paylaşımlar yayınlanmaz.</li>
+            <li>Veteriner hekimlerin veya üçüncü kişilerin tam adı, telefon numarası, T.C. kimlik numarası, e-posta adresi, IBAN veya kişisel açık adresi yazılamaz.</li>
+          </ul>
+        </div>
+        <div>
+          <strong>4. Klinik Cevap Hakkı ve İçerik Kaldırma</strong>
+          <p class="muted" style="margin: 0.25rem 0 0;">
+            Klinikler ve ilgili taraflar, her onaylı yorumun altında bulunan <strong>İçerik Bildir / Cevap Hakkı</strong>
+            butonunu veya <a href="mailto:patideneyim@proton.me">patideneyim@proton.me</a> adresini kullanarak cevap
+            hakkı talebinde bulunabilir ya da kaldırma incelemesi başlatabilir.
+          </p>
+        </div>
+      </div>
+      <div class="form-actions" style="margin-top: 1rem;">
+        <button type="button" id="close-legal-modal-footer" class="btn btn-primary">Anladım, Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <div class="container app-footer-inner">
+      <span>PatiDeneyim · İzmir Topluluk Veteriner Rehberi</span>
+      <div class="app-footer-links">
+        <a href="index.html">Deneyimler</a>
+        <a href="klinikler.html">İzmir Veteriner Arama</a>
+        <a href="gorus-oneri.html">Görüş &amp; Öneri</a>
+        <a href="mailto:patideneyim@proton.me">patideneyim@proton.me</a>
+        <a href="admin.html">Moderatör Girişi</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="izmir-districts.js"></script>
+  <script src="theme.js?v=20261204-3"></script>
+  <script src="share.js?v=20261204-5"></script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PatiDeneyim İzmir platformu için görüş, öneri, mobil arayüz geri bildirimi, veri güncelleme ve hata bildirimlerinizi iletin.">
+  <link rel="icon" type="image/svg+xml" href="gorseller/pati_deneyim_log.svg">
+  <title>Görüş &amp; Öneri — PatiDeneyim İzmir</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("patideneyim_theme");
+        if (t !== "dark" && t !== "light") {
+          t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=20261204-4">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container app-header-inner">
+      <div class="app-header-top">
+        <a href="index.html" class="brand-logo-link" aria-label="PatiDeneyim Ana Sayfa">
+          <img
+            src="gorseller/pati_deneyim_log.svg"
+            alt="PatiDeneyim — İzmir Veteriner Rehberi"
+            class="brand-logo"
+            width="160"
+            height="40"
+          >
+        </a>
+
+        <div class="app-header-actions">
+          <button type="button" class="app-nav-btn theme-toggle-btn" data-theme-toggle aria-pressed="false" aria-label="Karanlık moda geç">
+            <svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="theme-icon theme-icon-sun hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <span class="theme-toggle-label">Karanlık Mod</span>
+          </button>
+          <a class="app-nav-btn app-nav-cta" href="deneyim-paylas.html">
+            <span class="pati-icon pati-icon-chat" aria-hidden="true"></span>
+            <span>Deneyim Paylaş</span>
+          </a>
+        </div>
+      </div>
+
+      <nav class="app-nav" aria-label="Ana gezinme">
+        <a class="app-nav-btn" href="index.html">
+          <span class="pati-icon pati-icon-star" aria-hidden="true"></span>
+          <span>Deneyimler</span>
+        </a>
+        <a class="app-nav-btn" href="klinikler.html">
+          <span class="pati-icon pati-icon-pin" aria-hidden="true"></span>
+          <span>Veteriner Ara</span>
+        </a>
+        <a class="app-nav-btn" href="gorus-oneri.html" aria-current="page">
+          <span class="pati-icon pati-icon-chat" aria-hidden="true"></span>
+          <span>Görüş Bildir</span>
+        </a>
+        <button type="button" id="open-legal-modal-btn" class="app-nav-btn" data-open-legal-modal>
+          <span class="pati-icon pati-icon-shield" aria-hidden="true"></span>
+          <span>Yasal Uyarı</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="hero-block" aria-labelledby="feedback-hero-heading">
+      <h1 id="feedback-hero-heading" class="hero-title">Görüş ve Önerileriniz</h1>
+      <p class="hero-lead">
+        PatiDeneyim İzmir rehberini geliştirmek için önerilerinizi, karşılaştığınız teknik hataları,
+        mobil/arayüz geri bildirimlerinizi veya klinik veri güncelleme taleplerinizi bize iletebilirsiniz.
+      </p>
+    </section>
+
+    <div id="feedback-config-banner" class="alert alert-warning hidden" role="status">
+      <strong>Kurulum Bilgisi:</strong> Veritabanı bağlantısı henüz yapılandırılmadı.
+      <code>feedback.js</code> içindeki <code>SUPABASE_CONFIG</code> alanını kendi Supabase Proje URL ve
+      anon anahtarınızla güncelleyerek canlı geri bildirim kaydını etkinleştirebilirsiniz.
+    </div>
+
+    <section id="feedback-form-section" class="card" aria-labelledby="feedback-form-heading">
+      <div class="section-header">
+        <h2 id="feedback-form-heading">Platform Görüş / Öneri Formu</h2>
+        <span class="muted">Doğrudan iletişim: <a href="mailto:patideneyim@proton.me">patideneyim@proton.me</a></span>
+      </div>
+
+      <div class="alert alert-info stack-sm" role="note">
+        <div>
+          <strong>Bilgilendirme ve Gizlilik:</strong>
+          <ul>
+            <li>Gönderilen görüş ve öneriler doğrudan moderasyon ekibinin incelemesine düşer; herkese açık listede yayınlanmaz.</li>
+            <li>Lütfen mesajınızda <strong>kişisel veri</strong> (telefon numarası, T.C. kimlik numarası, kişisel e-posta, IBAN, açık adres) veya <strong>hakaret/suç isnadı</strong> paylaşmayınız.</li>
+            <li>Doğrudan e-posta ile ulaşmak isterseniz <a href="mailto:patideneyim@proton.me">patideneyim@proton.me</a> adresini de kullanabilirsiniz.</li>
+          </ul>
+        </div>
+      </div>
+
+      <form id="platform-feedback-form" class="stack-md" novalidate style="margin-top: 1rem;">
+        <div class="form-grid">
+          <div class="field">
+            <label for="fb-topic">Konu Türü <span class="req-mark">*</span></label>
+            <select id="fb-topic" name="topic" required>
+              <option value="oneri">Öneri</option>
+              <option value="hata_bildirimi">Hata Bildirimi</option>
+              <option value="mobil_arayuz">Mobil / Arayüz</option>
+              <option value="veri_guncelleme">Veri Güncelleme</option>
+              <option value="diger">Diğer</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fb-title">Kısa Başlık <span class="req-mark">*</span></label>
+            <input
+              type="text"
+              id="fb-title"
+              name="title"
+              minlength="3"
+              maxlength="120"
+              required
+              placeholder="Örn: İlçe filtresinde mahalle araması eklenebilir"
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="field">
+            <label for="fb-alias">Rumuz (İsteğe Bağlı)</label>
+            <input
+              type="text"
+              id="fb-alias"
+              name="author_alias"
+              maxlength="40"
+              placeholder="Anonim Kullanıcı"
+              autocomplete="off"
+            >
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fb-message">Görüş / Öneri Metni <span class="req-mark">*</span></label>
+          <textarea
+            id="fb-message"
+            name="message"
+            minlength="15"
+            maxlength="1500"
+            rows="5"
+            required
+            placeholder="Önerinizi, karşılaştığınız hatayı veya düzeltilmesini istediğiniz bilgiyi kişisel veri ve hakaret içermeden yazınız (15–1500 karakter)."
+          ></textarea>
+          <div id="fb-char-counter" class="char-counter">0 / 1500</div>
+        </div>
+
+        <label class="checkbox-card" for="fb-accept-no-pii">
+          <input type="checkbox" id="fb-accept-no-pii" name="accepted_no_pii" required>
+          <span>
+            Mesajımın kişisel veri (telefon, e-posta, T.C. kimlik no, IBAN, kişisel adres) ve
+            hakaret/küfür içermediğini onaylıyorum. <span class="req-mark">*</span>
+          </span>
+        </label>
+
+        <div id="fb-feedback" class="alert hidden" role="alert"></div>
+
+        <div class="form-actions">
+          <button type="submit" id="fb-submit-btn" class="btn btn-primary">
+            <span class="pati-icon pati-icon-chat" aria-hidden="true"></span>
+            <span>Görüş / Öneri Gönder</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div id="legal-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="legal-modal-title">Amaç &amp; Yasal Uyarı</h3>
+        <button type="button" id="close-legal-modal" class="btn btn-secondary btn-sm" aria-label="Kapat">Kapat</button>
+      </div>
+      <div class="stack-sm legal-modal-body">
+        <div>
+          <strong>1. Platformun Amacı</strong>
+          <p class="muted" style="margin: 0.25rem 0 0;">
+            PatiDeneyim, İzmir ili ve ilçelerindeki veteriner klinikleri hakkında hayvan sahiplerinin ve gönüllülerin
+            yaşadıkları hizmet deneyimlerini paylaşmalarına olanak tanıyan bağımsız bir topluluk rehberidir.
+            Tıbbi tanı, tedavi önerisi veya acil yönlendirme hizmeti sunmaz.
+          </p>
+        </div>
+        <div>
+          <strong>2. Ön Moderasyon ve Hukuki Sorumluluk</strong>
+          <p class="muted" style="margin: 0.25rem 0 0;">
+            Gönderilen tüm deneyimler varsayılan olarak <strong>onay bekliyor (pending)</strong> durumunda kaydedilir ve
+            moderasyon incelemesinden sonra yayınlanır. Paylaşılan görüş ve beyanların doğruluğundan ile doğabilecek
+            hukuki sorumluluktan içeriği gönderen kullanıcı sorumludur.
+          </p>
+        </div>
+        <div>
+          <strong>3. Yasaklı İçerik ve Kişisel Veri Koruması</strong>
+          <ul class="legal-list">
+            <li>Hakaret, küfür, tehdit ve kesinleşmemiş suç isnadı içeren paylaşımlar yayınlanmaz.</li>
+            <li>Veteriner hekimlerin veya üçüncü kişilerin tam adı, telefon numarası, T.C. kimlik numarası, e-posta adresi, IBAN veya kişisel açık adresi yazılamaz.</li>
+          </ul>
+        </div>
+        <div>
+          <strong>4. Klinik Cevap Hakkı ve İçerik Kaldırma</strong>
+          <p class="muted" style="margin: 0.25rem 0 0;">
+            Klinikler ve ilgili taraflar, her onaylı yorumun altında bulunan <strong>İçerik Bildir / Cevap Hakkı</strong>
+            butonunu veya <a href="mailto:patideneyim@proton.me">patideneyim@proton.me</a> adresini kullanarak cevap
+            hakkı talebinde bulunabilir ya da kaldırma incelemesi başlatabilir.
+          </p>
+        </div>
+      </div>
+      <div class="form-actions" style="margin-top: 1rem;">
+        <button type="button" id="close-legal-modal-footer" class="btn btn-primary">Anladım, Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <footer id="site-footer" class="app-footer">
+    <div class="container app-footer-inner">
+      <span>PatiDeneyim · İzmir Topluluk Veteriner Rehberi</span>
+      <div class="app-footer-links">
+        <a href="index.html">Deneyimler</a>
+        <a href="klinikler.html">İzmir Veteriner Arama</a>
+        <a href="deneyim-paylas.html">Deneyim Paylaş</a>
+        <a href="gorus-oneri.html">Görüş &amp; Öneri</a>
+        <a href="mailto:patideneyim@proton.me">patideneyim@proton.me</a>
+        <a href="admin.html">Moderatör Girişi</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="theme.js?v=20261204-3"></script>
+  <script src="feedback.js"></script>
+</body>
+</html>

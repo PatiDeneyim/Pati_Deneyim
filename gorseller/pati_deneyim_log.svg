@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 96" width="380" height="96" fill="none">
+  <defs>
+    <linearGradient id="patiTeal" x1="8" y1="8" x2="88" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D9488" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+    <linearGradient id="patiStar" x1="60" y1="8" x2="88" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+  </defs>
+
+  <rect x="8" y="8" width="80" height="80" rx="22" fill="url(#patiTeal)" />
+  <path d="M48 68C48 68 31 58.2 31 46.5C31 41.2 35.1 37 40.2 37C43.5 37 46.4 38.8 48 41.4C49.6 38.8 52.5 37 55.8 37C60.9 37 65 41.2 65 46.5C65 58.2 48 68 48 68Z" fill="#FFFFFF" />
+  <ellipse cx="32.5" cy="32.5" rx="4.5" ry="6" transform="rotate(-22 32.5 32.5)" fill="#FFFFFF" />
+  <ellipse cx="42.5" cy="26.5" rx="4.5" ry="6.2" transform="rotate(-8 42.5 26.5)" fill="#FFFFFF" />
+  <ellipse cx="53.5" cy="26.5" rx="4.5" ry="6.2" transform="rotate(8 53.5 26.5)" fill="#FFFFFF" />
+  <ellipse cx="63.5" cy="32.5" rx="4.5" ry="6" transform="rotate(22 63.5 32.5)" fill="#FFFFFF" />
+
+  <circle cx="74" cy="22" r="14" fill="url(#patiStar)" stroke="#FFFFFF" stroke-width="3" />
+  <path d="M74 14.5L76.1 19.1L81.1 19.7L77.4 23.1L78.4 28L74 25.5L69.6 28L70.6 23.1L66.9 19.7L71.9 19.1L74 14.5Z" fill="#FFFFFF" />
+
+  <text x="104" y="51" font-family="system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" font-size="33" font-weight="800" letter-spacing="-0.7" fill="#0F172A">
+    Pati <tspan fill="#0D9488">Deneyim</tspan>
+  </text>
+  <text x="106" y="73" font-family="system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, sans-serif" font-size="13" font-weight="700" letter-spacing="2.2" fill="#64748B">
+    İZMİR VETERİNER REHBERİ
+  </text>
+</svg>

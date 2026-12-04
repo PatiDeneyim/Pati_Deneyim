@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48" width="240" height="48" fill="none">
+  
+  <g transform="translate(12, 12)">
+    <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="#F59E0B" stroke="#F59E0B" stroke-width="1.6" stroke-linejoin="round" />
+    <ellipse cx="12" cy="13.2" rx="2.7" ry="2.1" fill="#FFFFFF" />
+    <circle cx="9.2" cy="10.4" r="1.15" fill="#FFFFFF" />
+    <circle cx="12" cy="9.7" r="1.15" fill="#FFFFFF" />
+    <circle cx="14.8" cy="10.4" r="1.15" fill="#FFFFFF" />
+  </g>
+
+  
+  <g transform="translate(60, 12)">
+    <path d="M12 21C16 17 20 13.4183 20 9C20 4.58172 16.4183 1 12 1C7.58172 1 4 4.58172 4 9C4 13.4183 8 17 12 21Z" stroke="#0D9488" stroke-width="2" stroke-linejoin="round" />
+    <ellipse cx="12" cy="10.5" rx="2.6" ry="2" fill="#0284C7" />
+    <circle cx="9.4" cy="7.9" r="1.1" fill="#0284C7" />
+    <circle cx="12" cy="7.2" r="1.1" fill="#0284C7" />
+    <circle cx="14.6" cy="7.9" r="1.1" fill="#0284C7" />
+  </g>
+
+  
+  <g transform="translate(108, 12)">
+    <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.7 12 23C16.6 21.7 20 16.8 20 11.5V5.5L12 2Z" stroke="#0D9488" stroke-width="2" stroke-linejoin="round" />
+    <ellipse cx="12" cy="13.5" rx="2.8" ry="2.1" fill="#0D9488" />
+    <circle cx="9.1" cy="10.6" r="1.15" fill="#0D9488" />
+    <circle cx="12" cy="9.9" r="1.15" fill="#0D9488" />
+    <circle cx="14.9" cy="10.6" r="1.15" fill="#0D9488" />
+  </g>
+
+  
+  <g transform="translate(156, 12)">
+    <path d="M4 5C4 3.89543 4.89543 3 6 3H18C19.1046 3 20 3.89543 20 5V15C20 16.1046 19.1046 17 18 17H9L4 21V5Z" stroke="#0F172A" stroke-width="2" stroke-linejoin="round" />
+    <ellipse cx="12" cy="11.2" rx="2.5" ry="1.9" fill="#0284C7" />
+    <circle cx="9.5" cy="8.7" r="1.05" fill="#0284C7" />
+    <circle cx="12" cy="8.1" r="1.05" fill="#0284C7" />
+    <circle cx="14.5" cy="8.7" r="1.05" fill="#0284C7" />
+  </g>
+
+  
+  <g transform="translate(204, 12)">
+    <circle cx="12" cy="12" r="9" stroke="#F97316" stroke-width="2" />
+    <ellipse cx="12" cy="13.4" rx="2.5" ry="1.9" fill="#F97316" />
+    <circle cx="9.5" cy="10.8" r="1.05" fill="#F97316" />
+    <circle cx="12" cy="10.1" r="1.05" fill="#F97316" />
+    <circle cx="14.5" cy="10.8" r="1.05" fill="#F97316" />
+  </g>
+</svg>

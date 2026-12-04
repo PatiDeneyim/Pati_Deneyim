@@ -1,0 +1,2544 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Moderatör Paneli — PatiDeneyim İzmir</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("patideneyim_theme");
+        if (t !== "dark" && t !== "light") {
+          t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=20261204-4">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <span class="brand-badge">PatiDeneyim İzmir — Moderasyon</span>
+        <h1>Yönetim ve Moderasyon Paneli</h1>
+        <p class="header-subtitle">
+          Bekleyen yorumları inceleyin, itiraz/kaldırma taleplerini yönetin ve klinik cevap hakkı yanıtlarını yayınlayın.
+        </p>
+      </div>
+      <nav class="header-nav" aria-label="Yönetim gezinme">
+        <a class="nav-link" href="index.html">Deneyimler</a>
+        <a class="nav-link" href="klinikler.html">Veteriner Ara</a>
+        <a class="nav-link" href="gorus-oneri.html">Görüş Bildir</a>
+        <button type="button" class="nav-link nav-link-btn theme-toggle-btn" data-theme-toggle aria-pressed="false" aria-label="Karanlık moda geç">
+          <svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="theme-icon theme-icon-sun hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <span class="theme-toggle-label">Karanlık Mod</span>
+        </button>
+        <button type="button" id="logout-btn" class="nav-link nav-link-cta hidden">Çıkış Yap</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="admin-config-banner" class="alert alert-warning hidden" role="status">
+      <strong>Kurulum Bilgisi:</strong> Supabase bağlantısı henüz yapılandırılmadı.
+      <code>admin.html</code> içindeki <code>SUPABASE_CONFIG</code> alanını kendi Supabase Proje URL ve
+      anon anahtarınızla güncelleyin.
+    </div>
+
+    <section id="auth-section" class="card" aria-labelledby="auth-heading">
+      <div class="section-header">
+        <h2 id="auth-heading">Moderatör Girişi</h2>
+        <span class="muted">Supabase Auth ile doğrulanır</span>
+      </div>
+
+      <form id="login-form" class="form-grid" novalidate>
+        <div class="field">
+          <label for="login-email">E-posta</label>
+          <input
+            type="email"
+            id="login-email"
+            name="email"
+            required
+            placeholder="Yönetici e-posta adresi"
+            autocomplete="username"
+          >
+        </div>
+        <div class="field">
+          <label for="login-password">Parola</label>
+          <input
+            type="password"
+            id="login-password"
+            name="password"
+            required
+            placeholder="Parola"
+            autocomplete="current-password"
+          >
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="login-submit-btn" class="btn btn-primary">Giriş Yap</button>
+        </div>
+      </form>
+
+      <div id="auth-feedback" class="alert hidden" role="alert" style="margin-top: 0.9rem;"></div>
+    </section>
+
+    <section id="dashboard-section" class="card hidden" aria-labelledby="dashboard-heading">
+      <div class="section-header">
+        <h2 id="dashboard-heading">Moderasyon İşlemleri</h2>
+        <span id="moderator-status" class="muted">Yetkili oturum aktif</span>
+      </div>
+
+      <div class="tabs-bar" role="tablist" aria-label="Moderasyon sekmeleri">
+        <button type="button" id="tab-btn-pending" class="btn tab-btn active" role="tab" aria-selected="true">
+          Onay Bekleyen Yorumlar
+        </button>
+        <button type="button" id="tab-btn-reports" class="btn tab-btn" role="tab" aria-selected="false">
+          İtiraz / Kaldırma Talepleri
+        </button>
+        <button type="button" id="tab-btn-responses" class="btn tab-btn" role="tab" aria-selected="false">
+          Klinik Yanıtı Ekle / Düzenle
+        </button>
+        <button type="button" id="tab-btn-clinics" class="btn tab-btn" role="tab" aria-selected="false">
+          İzmir Klinik Yönetimi
+        </button>
+        <button type="button" id="tab-btn-feedback" class="btn tab-btn" role="tab" aria-selected="false">
+          Görüş ve Öneriler
+        </button>
+      </div>
+
+      <div id="admin-feedback" class="alert hidden" role="alert" style="margin-bottom: 1rem;"></div>
+
+      <!-- Sekme 1: Bekleyen Yorumlar -->
+      <div id="tab-pending" class="stack-md">
+        <div class="section-header" style="margin-bottom: 0;">
+          <span id="pending-summary" class="muted">Yükleniyor...</span>
+          <button type="button" id="refresh-pending-btn" class="btn btn-secondary btn-sm">Yenile</button>
+        </div>
+        <div id="pending-list" class="reviews-list"></div>
+        <div id="pending-pagination" class="pagination-bar hidden">
+          <button type="button" id="pending-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+          <span id="pending-page-indicator" class="muted">Sayfa 1 / 1</span>
+          <button type="button" id="pending-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+        </div>
+      </div>
+
+      <!-- Sekme 2: İtiraz / Kaldırma Talepleri -->
+      <div id="tab-reports" class="stack-md hidden">
+        <div class="form-grid">
+          <div class="field">
+            <label for="report-status-filter">Talep Durumu</label>
+            <select id="report-status-filter">
+              <option value="open">Açık (open)</option>
+              <option value="in_review">İncelemede (in_review)</option>
+              <option value="resolved">Çözümlendi (resolved)</option>
+              <option value="dismissed">Reddedildi (dismissed)</option>
+            </select>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="refresh-reports-btn" class="btn btn-secondary btn-sm">Listeyi Yenile</button>
+            <span id="reports-summary" class="muted"></span>
+          </div>
+        </div>
+        <div id="reports-list" class="reviews-list"></div>
+        <div id="reports-pagination" class="pagination-bar hidden">
+          <button type="button" id="reports-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+          <span id="reports-page-indicator" class="muted">Sayfa 1 / 1</span>
+          <button type="button" id="reports-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+        </div>
+      </div>
+
+      <!-- Sekme 3: Klinik Yanıtı Yönetimi -->
+      <div id="tab-responses" class="stack-md hidden">
+        <div class="form-grid">
+          <div class="field">
+            <label for="response-district-filter">İzmir İlçesi</label>
+            <select id="response-district-filter">
+              <option value="">Tüm İlçeler</option>
+            </select>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="refresh-responses-btn" class="btn btn-secondary btn-sm">Onaylı Yorumları Getir</button>
+            <span id="responses-summary" class="muted"></span>
+          </div>
+        </div>
+        <div id="responses-list" class="reviews-list"></div>
+        <div id="responses-pagination" class="pagination-bar hidden">
+          <button type="button" id="responses-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+          <span id="responses-page-indicator" class="muted">Sayfa 1 / 1</span>
+          <button type="button" id="responses-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+        </div>
+      </div>
+
+      <!-- Sekme 4: İzmir Klinik Yönetimi -->
+      <div id="tab-clinics" class="stack-md hidden">
+        <details class="card" style="box-shadow: none; background: #fafcfb;">
+          <summary style="cursor: pointer; font-weight: 700; font-size: 1.05rem;">
+            + Tekli İzmir Kliniği Ekle
+            <span class="muted" style="font-weight: 400; margin-left: 0.4rem;">(Doğrudan public.clinics tablosuna ekler)</span>
+          </summary>
+
+          <form id="single-clinic-form" class="stack-sm" style="margin-top: 0.9rem;" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="clinic-name">Klinik Adı <span class="req-mark">*</span></label>
+                <input
+                  type="text"
+                  id="clinic-name"
+                  name="name"
+                  minlength="2"
+                  maxlength="120"
+                  required
+                  placeholder="Örn: Ege Pati Veteriner Kliniği"
+                  autocomplete="off"
+                >
+              </div>
+
+              <div class="field">
+                <label for="clinic-district">İzmir İlçesi <span class="req-mark">*</span></label>
+                <select id="clinic-district" name="district" required>
+                  <option value="">İlçe seçiniz...</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="clinic-address">Adres / Semt (Kurumsal, İsteğe Bağlı)</label>
+                <input
+                  type="text"
+                  id="clinic-address"
+                  name="address"
+                  maxlength="80"
+                  placeholder="Örn: Kazımdirik Mah. / Bostanlı"
+                  autocomplete="off"
+                >
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <label class="checkbox-inline" for="clinic-is-24-7">
+                <input type="checkbox" id="clinic-is-24-7" name="is_24_7">
+                <span>7/24 Açık mı?</span>
+              </label>
+              <label class="checkbox-inline" for="clinic-is-active">
+                <input type="checkbox" id="clinic-is-active" name="is_active" checked>
+                <span>Aktif mi?</span>
+              </label>
+            </div>
+
+            <div id="single-clinic-feedback" class="alert hidden" role="alert"></div>
+
+            <div class="form-actions">
+              <button type="submit" id="single-clinic-submit-btn" class="btn btn-primary">Kliniği Kaydet</button>
+            </div>
+          </form>
+        </details>
+
+        <details class="card" style="box-shadow: none; background: #fafcfb;">
+          <summary style="cursor: pointer; font-weight: 700; font-size: 1.05rem;">
+            + Toplu JSON Yapıştırarak Klinik Aktarma
+            <span class="muted" style="font-weight: 400; margin-left: 0.4rem;">(50'şer kayıtlık paketlerle aktarılır)</span>
+          </summary>
+
+          <p class="muted" style="margin: 0.75rem 0 0.6rem;">
+            Her kayıt için <code>name</code> (zorunlu) ve <code>district</code> (İzmir'in 30 ilçesinden biri, zorunlu);
+            isteğe bağlı olarak <code>address</code> (veya <code>neighborhood</code>, en fazla 80 karakter),
+            <code>is_24_7</code> ve <code>is_active</code> (varsayılan <code>true</code>) alanlarını içeren JSON dizisi yapıştırın:
+          </p>
+
+          <form id="bulk-clinic-form" class="stack-sm" novalidate>
+            <div class="field">
+              <label for="bulk-clinics-input">Klinik JSON Dizisi</label>
+              <textarea
+                id="bulk-clinics-input"
+                rows="6"
+                placeholder='[{"name":"Örnek Veteriner Kliniği","district":"Bornova","address":"Kazımdirik Mah.","is_24_7":false,"is_active":true}]'
+              ></textarea>
+            </div>
+
+            <div id="bulk-clinic-feedback" class="alert hidden" role="alert"></div>
+
+            <div class="form-actions">
+              <button type="button" id="bulk-validate-btn" class="btn btn-secondary">JSON Doğrula / Önizle</button>
+              <button type="button" id="bulk-import-btn" class="btn btn-primary">50'şer Paketlerle Aktar</button>
+            </div>
+          </form>
+        </details>
+
+        <div class="card" style="box-shadow: none; background: #fafcfb;">
+          <div class="section-header">
+            <h3 style="margin: 0; font-size: 1.08rem;">Bekleyen Klinik Önerileri</h3>
+            <div class="form-actions">
+              <button type="button" id="refresh-suggestions-btn" class="btn btn-secondary btn-sm">Önerileri Yenile</button>
+              <span id="suggestions-summary" class="muted"></span>
+            </div>
+          </div>
+          <div id="suggestions-list" class="reviews-list"></div>
+          <div id="suggestions-pagination" class="pagination-bar hidden">
+            <button type="button" id="suggestions-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+            <span id="suggestions-page-indicator" class="muted">Sayfa 1 / 1</span>
+            <button type="button" id="suggestions-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+          </div>
+        </div>
+
+        <div class="stack-sm">
+          <div class="section-header" style="margin-bottom: 0;">
+            <h3 style="margin: 0; font-size: 1.12rem;">Tüm İzmir Klinikleri (Satır İçi Düzenleme)</h3>
+            <span id="clinics-summary" class="muted">Yükleniyor...</span>
+          </div>
+
+          <form id="clinics-filter-form" class="form-grid" novalidate>
+            <div class="field">
+              <label for="clinics-search-input">Kelime / İsim / Semt Ara</label>
+              <input
+                type="search"
+                id="clinics-search-input"
+                maxlength="80"
+                placeholder="Klinik adı veya semt ara..."
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="field">
+              <label for="clinics-district-filter">İzmir İlçesi</label>
+              <select id="clinics-district-filter">
+                <option value="">Tüm İlçeler</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="clinics-status-filter">Durum</label>
+              <select id="clinics-status-filter">
+                <option value="all">Tümü (Aktif &amp; Pasif)</option>
+                <option value="active">Yalnızca Aktif</option>
+                <option value="inactive">Yalnızca Pasif</option>
+                <option value="24_7">Yalnızca 7/24 Açık</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="clinics-sort-filter">Sıralama</label>
+              <select id="clinics-sort-filter">
+                <option value="name">A–Z Klinik Adı</option>
+                <option value="district">İlçeye Göre</option>
+                <option value="newest">En Yeni Eklenen</option>
+              </select>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Filtrele</button>
+              <button type="button" id="clinics-filter-reset-btn" class="btn btn-secondary btn-sm">Temizle</button>
+              <button type="button" id="refresh-clinics-btn" class="btn btn-secondary btn-sm">Yenile</button>
+            </div>
+          </form>
+
+          <div id="clinics-list" class="reviews-list"></div>
+          <div id="clinics-pagination" class="pagination-bar hidden">
+            <button type="button" id="clinics-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+            <span id="clinics-page-indicator" class="muted">Sayfa 1 / 1</span>
+            <div class="form-actions">
+              <label for="clinics-page-jump" class="sr-only">Sayfaya git</label>
+              <input
+                type="text"
+                id="clinics-page-jump"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                placeholder="Sayfa #"
+                style="width: 82px; min-height: 38px; padding: 0.35rem 0.5rem;"
+              >
+              <button type="button" id="clinics-page-jump-btn" class="btn btn-secondary btn-sm">Git</button>
+              <button type="button" id="clinics-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sekme 5: Platform Görüş ve Önerileri -->
+      <div id="tab-feedback" class="stack-md hidden">
+        <div class="form-grid">
+          <div class="field">
+            <label for="feedback-status-filter">Durum Filtresi</label>
+            <select id="feedback-status-filter">
+              <option value="new">Yeni (new)</option>
+              <option value="reviewed">İncelendi (reviewed)</option>
+              <option value="archived">Arşivlendi (archived)</option>
+              <option value="all">Tümü</option>
+            </select>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="refresh-feedback-btn" class="btn btn-secondary btn-sm">Yenile</button>
+          </div>
+        </div>
+        <span id="feedback-summary" class="muted">Yükleniyor...</span>
+        <div id="feedback-list" class="reviews-list"></div>
+        <div id="feedback-pagination" class="pagination-bar hidden">
+          <button type="button" id="feedback-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+          <span id="feedback-page-indicator" class="muted">Sayfa 1 / 1</span>
+          <button type="button" id="feedback-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <h3>PatiDeneyim — İzmir Moderasyon</h3>
+        <p>Yalnızca yetkili moderatör hesapları veritabanı yazma/güncelleme yetkisine sahiptir.</p>
+      </div>
+      <div>
+        <h3>Sayfalar &amp; İletişim</h3>
+        <p>
+          <a href="index.html">Deneyimler</a> ·
+          <a href="klinikler.html">İzmir Veteriner Arama</a> ·
+          <a href="gorus-oneri.html">Görüş &amp; Öneri</a> ·
+          <a href="mailto:patideneyim@proton.me">patideneyim@proton.me</a>
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="izmir-districts.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      // Supabase bağlantı ayarları (Gerçek anahtar gömülmez)
+      const SUPABASE_CONFIG = {
+        url: "https://exdosdwuzmcqicqpuyup.supabase.co",
+        anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV4ZG9zZHd1em1jcWljcXB1eXVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxOTUzMDAsImV4cCI6MjExMTc3MTMwMH0.XV-FQX81ULMv4gEKwEVHNY583ZYvHfwGH-UgamFDV2E"
+      };
+
+      const DATA = window.PATI_DENEYIM_DATA;
+      const PAGE_SIZE = DATA ? DATA.PAGE_SIZE : 15;
+
+      // Kota koruması: SELECT * kullanılmaz
+      const PENDING_REVIEW_COLUMNS = [
+        "id",
+        "clinic_name",
+        "district",
+        "is_24_7_visit",
+        "pet_type",
+        "visit_period",
+        "rating_fee_transparency",
+        "rating_cost_fairness",
+        "rating_treatment_justification",
+        "rating_stray_support",
+        "rating_animal_approach",
+        "rating_communication",
+        "rating_hygiene_equipment",
+        "overall_score",
+        "experience_text",
+        "author_alias",
+        "created_at"
+      ].join(",");
+
+      const REPORT_COLUMNS = [
+        "id",
+        "review_id",
+        "report_type",
+        "reporter_role",
+        "contact_note",
+        "reason_text",
+        "status",
+        "resolution_note",
+        "created_at",
+        "reviews(id,clinic_name,district,experience_text,status)"
+      ].join(",");
+
+      const APPROVED_FOR_RESPONSE_COLUMNS = [
+        "id",
+        "clinic_name",
+        "district",
+        "overall_score",
+        "experience_text",
+        "created_at",
+        "clinic_responses(id,responder_title,response_text,is_published,updated_at)"
+      ].join(",");
+
+      const CLINICS_ADMIN_COLUMNS = "id,name,district,neighborhood,is_24_7,is_active,created_at";
+      const CLINIC_SUGGESTION_COLUMNS = "id,name,district,neighborhood,is_24_7,suggestion_note,created_at";
+      const PLATFORM_FEEDBACK_COLUMNS = "id,topic,title,author_alias,message,status,moderator_note,reviewed_at,created_at";
+      const BULK_BATCH_SIZE = 50;
+
+      const FEEDBACK_TOPIC_LABELS = {
+        oneri: "Öneri",
+        hata_bildirimi: "Hata Bildirimi",
+        mobil_arayuz: "Mobil / Arayüz",
+        veri_guncelleme: "Veri Güncelleme",
+        diger: "Diğer"
+      };
+
+      const FEEDBACK_STATUS_LABELS = {
+        new: "Yeni",
+        reviewed: "İncelendi",
+        archived: "Arşivlendi"
+      };
+
+      const adminState = {
+        client: null,
+        isConfigured: false,
+        activeTab: "pending",
+        pendingPage: 1,
+        pendingCount: 0,
+        reportsPage: 1,
+        reportsCount: 0,
+        responsesPage: 1,
+        responsesCount: 0,
+        clinicsPage: 1,
+        clinicsCount: 0,
+        suggestionsPage: 1,
+        suggestionsCount: 0,
+        feedbackPage: 1,
+        feedbackCount: 0
+      };
+
+      const el = {};
+
+      function cache() {
+        el.configBanner = document.getElementById("admin-config-banner");
+        el.authSection = document.getElementById("auth-section");
+        el.dashboardSection = document.getElementById("dashboard-section");
+        el.loginForm = document.getElementById("login-form");
+        el.loginEmail = document.getElementById("login-email");
+        el.loginPassword = document.getElementById("login-password");
+        el.loginSubmitBtn = document.getElementById("login-submit-btn");
+        el.authFeedback = document.getElementById("auth-feedback");
+        el.logoutBtn = document.getElementById("logout-btn");
+        el.moderatorStatus = document.getElementById("moderator-status");
+        el.adminFeedback = document.getElementById("admin-feedback");
+
+        el.tabBtnPending = document.getElementById("tab-btn-pending");
+        el.tabBtnReports = document.getElementById("tab-btn-reports");
+        el.tabBtnResponses = document.getElementById("tab-btn-responses");
+        el.tabBtnClinics = document.getElementById("tab-btn-clinics");
+        el.tabBtnFeedback = document.getElementById("tab-btn-feedback");
+
+        el.tabPending = document.getElementById("tab-pending");
+        el.tabReports = document.getElementById("tab-reports");
+        el.tabResponses = document.getElementById("tab-responses");
+        el.tabClinics = document.getElementById("tab-clinics");
+        el.tabFeedback = document.getElementById("tab-feedback");
+
+        el.pendingSummary = document.getElementById("pending-summary");
+        el.pendingList = document.getElementById("pending-list");
+        el.pendingPagination = document.getElementById("pending-pagination");
+        el.pendingPrevBtn = document.getElementById("pending-prev-btn");
+        el.pendingNextBtn = document.getElementById("pending-next-btn");
+        el.pendingPageIndicator = document.getElementById("pending-page-indicator");
+        el.refreshPendingBtn = document.getElementById("refresh-pending-btn");
+
+        el.reportStatusFilter = document.getElementById("report-status-filter");
+        el.refreshReportsBtn = document.getElementById("refresh-reports-btn");
+        el.reportsSummary = document.getElementById("reports-summary");
+        el.reportsList = document.getElementById("reports-list");
+        el.reportsPagination = document.getElementById("reports-pagination");
+        el.reportsPrevBtn = document.getElementById("reports-prev-btn");
+        el.reportsNextBtn = document.getElementById("reports-next-btn");
+        el.reportsPageIndicator = document.getElementById("reports-page-indicator");
+
+        el.responseDistrictFilter = document.getElementById("response-district-filter");
+        el.refreshResponsesBtn = document.getElementById("refresh-responses-btn");
+        el.responsesSummary = document.getElementById("responses-summary");
+        el.responsesList = document.getElementById("responses-list");
+        el.responsesPagination = document.getElementById("responses-pagination");
+        el.responsesPrevBtn = document.getElementById("responses-prev-btn");
+        el.responsesNextBtn = document.getElementById("responses-next-btn");
+        el.responsesPageIndicator = document.getElementById("responses-page-indicator");
+
+        el.singleClinicForm = document.getElementById("single-clinic-form");
+        el.clinicName = document.getElementById("clinic-name");
+        el.clinicDistrict = document.getElementById("clinic-district");
+        el.clinicAddress = document.getElementById("clinic-address");
+        el.clinicIs247 = document.getElementById("clinic-is-24-7");
+        el.clinicIsActive = document.getElementById("clinic-is-active");
+        el.singleClinicFeedback = document.getElementById("single-clinic-feedback");
+        el.singleClinicSubmitBtn = document.getElementById("single-clinic-submit-btn");
+
+        el.bulkClinicsInput = document.getElementById("bulk-clinics-input");
+        el.bulkClinicFeedback = document.getElementById("bulk-clinic-feedback");
+        el.bulkValidateBtn = document.getElementById("bulk-validate-btn");
+        el.bulkImportBtn = document.getElementById("bulk-import-btn");
+
+        el.clinicsFilterForm = document.getElementById("clinics-filter-form");
+        el.clinicsSearchInput = document.getElementById("clinics-search-input");
+        el.clinicsDistrictFilter = document.getElementById("clinics-district-filter");
+        el.clinicsStatusFilter = document.getElementById("clinics-status-filter");
+        el.clinicsSortFilter = document.getElementById("clinics-sort-filter");
+        el.clinicsFilterResetBtn = document.getElementById("clinics-filter-reset-btn");
+        el.refreshClinicsBtn = document.getElementById("refresh-clinics-btn");
+        el.clinicsSummary = document.getElementById("clinics-summary");
+        el.clinicsList = document.getElementById("clinics-list");
+        el.clinicsPagination = document.getElementById("clinics-pagination");
+        el.clinicsPrevBtn = document.getElementById("clinics-prev-btn");
+        el.clinicsNextBtn = document.getElementById("clinics-next-btn");
+        el.clinicsPageIndicator = document.getElementById("clinics-page-indicator");
+        el.clinicsPageJump = document.getElementById("clinics-page-jump");
+        el.clinicsPageJumpBtn = document.getElementById("clinics-page-jump-btn");
+
+        el.refreshSuggestionsBtn = document.getElementById("refresh-suggestions-btn");
+        el.suggestionsSummary = document.getElementById("suggestions-summary");
+        el.suggestionsList = document.getElementById("suggestions-list");
+        el.suggestionsPagination = document.getElementById("suggestions-pagination");
+        el.suggestionsPrevBtn = document.getElementById("suggestions-prev-btn");
+        el.suggestionsNextBtn = document.getElementById("suggestions-next-btn");
+        el.suggestionsPageIndicator = document.getElementById("suggestions-page-indicator");
+
+        el.feedbackStatusFilter = document.getElementById("feedback-status-filter");
+        el.refreshFeedbackBtn = document.getElementById("refresh-feedback-btn");
+        el.feedbackSummary = document.getElementById("feedback-summary");
+        el.feedbackList = document.getElementById("feedback-list");
+        el.feedbackPagination = document.getElementById("feedback-pagination");
+        el.feedbackPrevBtn = document.getElementById("feedback-prev-btn");
+        el.feedbackNextBtn = document.getElementById("feedback-next-btn");
+        el.feedbackPageIndicator = document.getElementById("feedback-page-indicator");
+      }
+
+      function setAlert(target, type, message) {
+        if (!message) {
+          target.className = "alert hidden";
+          target.textContent = "";
+          return;
+        }
+        target.className = "alert alert-" + type;
+        target.textContent = message;
+      }
+
+      function isConfigured() {
+        return (
+          typeof SUPABASE_CONFIG.url === "string" &&
+          typeof SUPABASE_CONFIG.anonKey === "string" &&
+          SUPABASE_CONFIG.url.startsWith("https://") &&
+          !SUPABASE_CONFIG.url.includes("YOUR_SUPABASE") &&
+          !SUPABASE_CONFIG.anonKey.includes("YOUR_SUPABASE") &&
+          Boolean(window.supabase && typeof window.supabase.createClient === "function")
+        );
+      }
+
+      function populateDistrictFilter() {
+        if (!DATA) {
+          return;
+        }
+        DATA.DISTRICTS.forEach(function (d) {
+          const optResp = document.createElement("option");
+          optResp.value = d.name;
+          optResp.textContent = d.name;
+          el.responseDistrictFilter.appendChild(optResp);
+
+          const optForm = document.createElement("option");
+          optForm.value = d.name;
+          optForm.textContent = d.name;
+          el.clinicDistrict.appendChild(optForm);
+
+          const optClinics = document.createElement("option");
+          optClinics.value = d.name;
+          optClinics.textContent = d.name;
+          el.clinicsDistrictFilter.appendChild(optClinics);
+        });
+      }
+
+      function formatDate(iso) {
+        if (!iso) {
+          return "";
+        }
+        const dt = new Date(iso);
+        return Number.isNaN(dt.getTime()) ? "" : dt.toLocaleString("tr-TR");
+      }
+
+      function createTag(text, extra) {
+        const span = document.createElement("span");
+        span.className = extra ? "tag " + extra : "tag";
+        span.textContent = text;
+        return span;
+      }
+
+      function updatePagination(container, indicator, prevBtn, nextBtn, page, count) {
+        const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
+        if (count === 0) {
+          container.classList.add("hidden");
+          return;
+        }
+        container.classList.remove("hidden");
+        indicator.textContent = "Sayfa " + page + " / " + totalPages;
+        prevBtn.disabled = page <= 1;
+        nextBtn.disabled = page >= totalPages;
+      }
+
+      async function verifyModeratorAccess(session) {
+        if (!session || !session.user) {
+          return false;
+        }
+        const jwtRole = session.user.app_metadata && session.user.app_metadata.role;
+        if (jwtRole === "admin") {
+          return true;
+        }
+        const { data, error } = await adminState.client
+          .from("moderators")
+          .select("user_id")
+          .eq("user_id", session.user.id)
+          .maybeSingle();
+
+        return !error && Boolean(data && data.user_id);
+      }
+
+      function showSignedInUI(isSignedIn) {
+        if (isSignedIn) {
+          el.authSection.classList.add("hidden");
+          el.dashboardSection.classList.remove("hidden");
+          el.logoutBtn.classList.remove("hidden");
+        } else {
+          el.authSection.classList.remove("hidden");
+          el.dashboardSection.classList.add("hidden");
+          el.logoutBtn.classList.add("hidden");
+        }
+      }
+
+      async function checkSessionAndBoot() {
+        if (!adminState.isConfigured) {
+          return;
+        }
+        const { data, error } = await adminState.client.auth.getSession();
+        if (error || !data || !data.session) {
+          showSignedInUI(false);
+          return;
+        }
+        const allowed = await verifyModeratorAccess(data.session);
+        if (!allowed) {
+          await adminState.client.auth.signOut();
+          showSignedInUI(false);
+          setAlert(
+            el.authFeedback,
+            "danger",
+            "Bu kullanıcı moderatör listesinde tanımlı değil. Lütfen yöneticinizle görüşün."
+          );
+          return;
+        }
+        el.moderatorStatus.textContent = "Moderatör oturumu aktif";
+        showSignedInUI(true);
+        loadActiveTab();
+      }
+
+      async function handleLogin(event) {
+        event.preventDefault();
+        setAlert(el.authFeedback, "", "");
+
+        if (!adminState.isConfigured) {
+          setAlert(el.authFeedback, "warning", "Önce SUPABASE_CONFIG ayarlarını doldurun.");
+          return;
+        }
+
+        const email = el.loginEmail.value.trim();
+        const password = el.loginPassword.value;
+        if (!email || !password) {
+          setAlert(el.authFeedback, "danger", "E-posta ve parola alanları zorunludur.");
+          return;
+        }
+
+        el.loginSubmitBtn.disabled = true;
+        el.loginSubmitBtn.textContent = "Giriş yapılıyor...";
+
+        const { data, error } = await adminState.client.auth.signInWithPassword({
+          email: email,
+          password: password
+        });
+
+        el.loginSubmitBtn.disabled = false;
+        el.loginSubmitBtn.textContent = "Giriş Yap";
+
+        if (error || !data.session) {
+          setAlert(el.authFeedback, "danger", "Giriş başarısız: " + (error ? error.message : "Oturum açılamadı."));
+          return;
+        }
+
+        const allowed = await verifyModeratorAccess(data.session);
+        if (!allowed) {
+          await adminState.client.auth.signOut();
+          setAlert(
+            el.authFeedback,
+            "danger",
+            "Giriş yapıldı ancak bu hesap public.moderators tablosunda yetkili değil."
+          );
+          return;
+        }
+
+        el.loginForm.reset();
+        showSignedInUI(true);
+        loadActiveTab();
+      }
+
+      async function handleLogout() {
+        if (adminState.client) {
+          await adminState.client.auth.signOut();
+        }
+        showSignedInUI(false);
+        setAlert(el.adminFeedback, "", "");
+      }
+
+      function switchTab(tabName) {
+        adminState.activeTab = tabName;
+        const mapping = [
+          { name: "pending", btn: el.tabBtnPending, panel: el.tabPending },
+          { name: "reports", btn: el.tabBtnReports, panel: el.tabReports },
+          { name: "responses", btn: el.tabBtnResponses, panel: el.tabResponses },
+          { name: "clinics", btn: el.tabBtnClinics, panel: el.tabClinics },
+          { name: "feedback", btn: el.tabBtnFeedback, panel: el.tabFeedback }
+        ];
+        mapping.forEach(function (item) {
+          const active = item.name === tabName;
+          item.btn.classList.toggle("active", active);
+          item.btn.setAttribute("aria-selected", active ? "true" : "false");
+          item.panel.classList.toggle("hidden", !active);
+        });
+        setAlert(el.adminFeedback, "", "");
+        loadActiveTab();
+      }
+
+      function loadActiveTab() {
+        if (adminState.activeTab === "pending") {
+          loadPendingReviews();
+        } else if (adminState.activeTab === "reports") {
+          loadReports();
+        } else if (adminState.activeTab === "responses") {
+          loadApprovedForResponses();
+        } else if (adminState.activeTab === "feedback") {
+          loadPlatformFeedback();
+        } else {
+          loadClinicSuggestions();
+          loadClinics();
+        }
+      }
+
+      async function loadPendingReviews() {
+        el.pendingSummary.textContent = "Yükleniyor...";
+        const from = (adminState.pendingPage - 1) * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+
+        const { data, count, error } = await adminState.client
+          .from("reviews")
+          .select(PENDING_REVIEW_COLUMNS, { count: "exact" })
+          .eq("status", "pending")
+          .order("created_at", { ascending: true })
+          .range(from, to);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Bekleyen yorumlar alınamadı: " + error.message);
+          return;
+        }
+
+        adminState.pendingCount = typeof count === "number" ? count : 0;
+        el.pendingSummary.textContent = "Bekleyen kayıt sayısı: " + adminState.pendingCount;
+        el.pendingList.textContent = "";
+
+        if (!data || data.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "alert alert-info";
+          empty.textContent = "Onay bekleyen yorum bulunmuyor.";
+          el.pendingList.appendChild(empty);
+          updatePagination(el.pendingPagination, el.pendingPageIndicator, el.pendingPrevBtn, el.pendingNextBtn, 1, 0);
+          return;
+        }
+
+        data.forEach(function (rev) {
+          const card = document.createElement("article");
+          card.className = "review-card";
+
+          const top = document.createElement("div");
+          top.className = "review-card-top";
+          const left = document.createElement("div");
+          const h3 = document.createElement("h3");
+          h3.className = "review-clinic-title";
+          h3.textContent = rev.clinic_name;
+          left.appendChild(h3);
+
+          const tags = document.createElement("div");
+          tags.className = "tags-row";
+          tags.appendChild(createTag("İzmir / " + rev.district));
+          tags.appendChild(createTag(rev.pet_type));
+          if (rev.is_24_7_visit) {
+            tags.appendChild(createTag("7/24", "tag-24-7"));
+          }
+          tags.appendChild(createTag("pending", "tag-status-pending"));
+          left.appendChild(tags);
+
+          const badge = document.createElement("div");
+          badge.className = "overall-badge";
+          const strong = document.createElement("strong");
+          const hasScore =
+            rev.overall_score !== null &&
+            rev.overall_score !== undefined &&
+            Number.isFinite(Number(rev.overall_score));
+          strong.textContent = hasScore ? Number(rev.overall_score).toFixed(1) : "—";
+          const span = document.createElement("span");
+          span.textContent = hasScore ? "Puan" : "Puan yok";
+          badge.appendChild(strong);
+          badge.appendChild(span);
+
+          top.appendChild(left);
+          top.appendChild(badge);
+          card.appendChild(top);
+
+          const categories = DATA && DATA.RATING_CATEGORIES ? DATA.RATING_CATEGORIES : [];
+          const ratingParts = categories
+            .filter(function (cat) {
+              return rev[cat.key] !== null && rev[cat.key] !== undefined;
+            })
+            .map(function (cat) {
+              return cat.shortLabel + ": " + rev[cat.key];
+            });
+          const ratingSummary = ratingParts.length > 0 ? ratingParts.join(" | ") : "Kategori puanı girilmedi";
+
+          const meta = document.createElement("div");
+          meta.className = "muted";
+          meta.textContent =
+            ratingSummary +
+            " • Rumuz: " + (rev.author_alias || "Anonim") +
+            " • " + formatDate(rev.created_at);
+          card.appendChild(meta);
+
+          const body = document.createElement("p");
+          body.className = "review-body";
+          body.textContent = rev.experience_text;
+          card.appendChild(body);
+
+          const noteInput = document.createElement("input");
+          noteInput.type = "text";
+          noteInput.maxLength = 500;
+          noteInput.placeholder = "İsteğe bağlı moderasyon notu...";
+          card.appendChild(noteInput);
+
+          const actions = document.createElement("div");
+          actions.className = "mod-actions";
+
+          const approveBtn = document.createElement("button");
+          approveBtn.type = "button";
+          approveBtn.className = "btn btn-success btn-sm";
+          approveBtn.textContent = "Onayla ve Yayınla";
+          approveBtn.addEventListener("click", function () {
+            moderateReview(rev.id, "approved", noteInput.value.trim());
+          });
+
+          const rejectBtn = document.createElement("button");
+          rejectBtn.type = "button";
+          rejectBtn.className = "btn btn-danger btn-sm";
+          rejectBtn.textContent = "Reddet";
+          rejectBtn.addEventListener("click", function () {
+            moderateReview(rev.id, "rejected", noteInput.value.trim());
+          });
+
+          actions.appendChild(approveBtn);
+          actions.appendChild(rejectBtn);
+          card.appendChild(actions);
+
+          el.pendingList.appendChild(card);
+        });
+
+        updatePagination(
+          el.pendingPagination,
+          el.pendingPageIndicator,
+          el.pendingPrevBtn,
+          el.pendingNextBtn,
+          adminState.pendingPage,
+          adminState.pendingCount
+        );
+      }
+
+      async function moderateReview(reviewId, nextStatus, note) {
+        setAlert(el.adminFeedback, "", "");
+        const { error } = await adminState.client
+          .from("reviews")
+          .update({
+            status: nextStatus,
+            moderation_note: note || null,
+            moderated_at: new Date().toISOString()
+          })
+          .eq("id", reviewId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "İşlem başarısız: " + error.message);
+          return;
+        }
+        setAlert(
+          el.adminFeedback,
+          "success",
+          nextStatus === "approved" ? "Yorum onaylanarak yayına alındı." : "Yorum reddedildi."
+        );
+        loadPendingReviews();
+      }
+
+      async function loadReports() {
+        el.reportsSummary.textContent = "Yükleniyor...";
+        const statusFilter = el.reportStatusFilter.value;
+        const from = (adminState.reportsPage - 1) * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+
+        const { data, count, error } = await adminState.client
+          .from("takedown_reports")
+          .select(REPORT_COLUMNS, { count: "exact" })
+          .eq("status", statusFilter)
+          .order("created_at", { ascending: false })
+          .range(from, to);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Bildirimler alınamadı: " + error.message);
+          return;
+        }
+
+        adminState.reportsCount = typeof count === "number" ? count : 0;
+        el.reportsSummary.textContent = "Toplam talep: " + adminState.reportsCount;
+        el.reportsList.textContent = "";
+
+        if (!data || data.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "alert alert-info";
+          empty.textContent = "Bu durumda bildirim kaydı bulunmuyor.";
+          el.reportsList.appendChild(empty);
+          updatePagination(el.reportsPagination, el.reportsPageIndicator, el.reportsPrevBtn, el.reportsNextBtn, 1, 0);
+          return;
+        }
+
+        data.forEach(function (rep) {
+          const card = document.createElement("article");
+          card.className = "review-card";
+
+          const linkedReview = Array.isArray(rep.reviews) ? rep.reviews[0] : rep.reviews;
+
+          const top = document.createElement("div");
+          top.className = "review-card-top";
+          const titleWrap = document.createElement("div");
+          const h3 = document.createElement("h3");
+          h3.className = "review-clinic-title";
+          h3.textContent = linkedReview
+            ? linkedReview.clinic_name + " (" + linkedReview.district + ")"
+            : "Bildirim #" + rep.id.slice(0, 8);
+          titleWrap.appendChild(h3);
+
+          const tags = document.createElement("div");
+          tags.className = "tags-row";
+          tags.appendChild(createTag(rep.report_type));
+          tags.appendChild(createTag(rep.reporter_role));
+          tags.appendChild(createTag(rep.status, "tag-status-" + (rep.status === "resolved" ? "resolved" : "open")));
+          if (linkedReview && linkedReview.status) {
+            tags.appendChild(createTag("Yorum: " + linkedReview.status));
+          }
+          titleWrap.appendChild(tags);
+          top.appendChild(titleWrap);
+
+          const dateSpan = document.createElement("span");
+          dateSpan.className = "muted";
+          dateSpan.textContent = formatDate(rep.created_at);
+          top.appendChild(dateSpan);
+          card.appendChild(top);
+
+          if (rep.contact_note) {
+            const cNote = document.createElement("div");
+            cNote.className = "muted";
+            cNote.textContent = "Bildirim Notu: " + rep.contact_note;
+            card.appendChild(cNote);
+          }
+
+          const reasonP = document.createElement("p");
+          reasonP.className = "review-body";
+          reasonP.textContent = "Bildirim Gerekçesi / Metni: " + rep.reason_text;
+          card.appendChild(reasonP);
+
+          if (linkedReview && linkedReview.experience_text) {
+            const origBox = document.createElement("div");
+            origBox.className = "clinic-response-box";
+            const origHdr = document.createElement("div");
+            origHdr.className = "clinic-response-header";
+            origHdr.textContent = "Bildirilen Yorum Metni";
+            const origBody = document.createElement("p");
+            origBody.className = "clinic-response-body";
+            origBody.textContent = linkedReview.experience_text;
+            origBox.appendChild(origHdr);
+            origBox.appendChild(origBody);
+            card.appendChild(origBox);
+          }
+
+          const resInput = document.createElement("input");
+          resInput.type = "text";
+          resInput.maxLength = 500;
+          resInput.value = rep.resolution_note || "";
+          resInput.placeholder = "Çözüm / inceleme notu...";
+          card.appendChild(resInput);
+
+          const actions = document.createElement("div");
+          actions.className = "mod-actions";
+
+          const reviewBtn = document.createElement("button");
+          reviewBtn.type = "button";
+          reviewBtn.className = "btn btn-secondary btn-sm";
+          reviewBtn.textContent = "İncelemeye Al";
+          reviewBtn.addEventListener("click", function () {
+            updateReportStatus(rep.id, "in_review", resInput.value.trim());
+          });
+
+          const resolveBtn = document.createElement("button");
+          resolveBtn.type = "button";
+          resolveBtn.className = "btn btn-success btn-sm";
+          resolveBtn.textContent = "Çözümlendi İşaretle";
+          resolveBtn.addEventListener("click", function () {
+            updateReportStatus(rep.id, "resolved", resInput.value.trim());
+          });
+
+          const dismissBtn = document.createElement("button");
+          dismissBtn.type = "button";
+          dismissBtn.className = "btn btn-secondary btn-sm";
+          dismissBtn.textContent = "Talebi Reddet";
+          dismissBtn.addEventListener("click", function () {
+            updateReportStatus(rep.id, "dismissed", resInput.value.trim());
+          });
+
+          actions.appendChild(reviewBtn);
+          actions.appendChild(resolveBtn);
+          actions.appendChild(dismissBtn);
+
+          if (linkedReview && linkedReview.status === "approved") {
+            const removeReviewBtn = document.createElement("button");
+            removeReviewBtn.type = "button";
+            removeReviewBtn.className = "btn btn-danger btn-sm";
+            removeReviewBtn.textContent = "Yorumu Kaldır & Çözümle";
+            removeReviewBtn.addEventListener("click", function () {
+              removeReviewFromReport(rep.id, linkedReview.id, resInput.value.trim());
+            });
+            actions.appendChild(removeReviewBtn);
+          }
+
+          card.appendChild(actions);
+          el.reportsList.appendChild(card);
+        });
+
+        updatePagination(
+          el.reportsPagination,
+          el.reportsPageIndicator,
+          el.reportsPrevBtn,
+          el.reportsNextBtn,
+          adminState.reportsPage,
+          adminState.reportsCount
+        );
+      }
+
+      async function updateReportStatus(reportId, status, note) {
+        setAlert(el.adminFeedback, "", "");
+        const updatePayload = {
+          status: status,
+          resolution_note: note || null,
+          resolved_at: status === "resolved" || status === "dismissed" ? new Date().toISOString() : null
+        };
+        const { error } = await adminState.client
+          .from("takedown_reports")
+          .update(updatePayload)
+          .eq("id", reportId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Talep güncellenemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "Bildirim durumu güncellendi.");
+        loadReports();
+      }
+
+      async function removeReviewFromReport(reportId, reviewId, note) {
+        setAlert(el.adminFeedback, "", "");
+        const nowIso = new Date().toISOString();
+
+        const { error: revErr } = await adminState.client
+          .from("reviews")
+          .update({
+            status: "removed",
+            moderation_note: note || "İtiraz/kaldırma incelemesi sonucu yayından kaldırıldı.",
+            moderated_at: nowIso
+          })
+          .eq("id", reviewId);
+
+        if (revErr) {
+          setAlert(el.adminFeedback, "danger", "Yorum kaldırılamadı: " + revErr.message);
+          return;
+        }
+
+        const { error: repErr } = await adminState.client
+          .from("takedown_reports")
+          .update({
+            status: "resolved",
+            resolution_note: note || "İlgili yorum yayından kaldırıldı.",
+            resolved_at: nowIso
+          })
+          .eq("id", reportId);
+
+        if (repErr) {
+          setAlert(el.adminFeedback, "warning", "Yorum kaldırıldı ancak bildirim durumu güncellenemedi: " + repErr.message);
+          return;
+        }
+
+        setAlert(el.adminFeedback, "success", "Yorum yayından kaldırıldı ve talep çözümlendi olarak işaretlendi.");
+        loadReports();
+      }
+
+      async function loadApprovedForResponses() {
+        el.responsesSummary.textContent = "Yükleniyor...";
+        const district = el.responseDistrictFilter.value;
+        const from = (adminState.responsesPage - 1) * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+
+        let query = adminState.client
+          .from("reviews")
+          .select(APPROVED_FOR_RESPONSE_COLUMNS, { count: "exact" })
+          .eq("city", "İzmir")
+          .eq("status", "approved")
+          .order("created_at", { ascending: false });
+
+        if (district) {
+          query = query.eq("district", district);
+        }
+
+        query = query.range(from, to);
+        const { data, count, error } = await query;
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Onaylı yorumlar alınamadı: " + error.message);
+          return;
+        }
+
+        adminState.responsesCount = typeof count === "number" ? count : 0;
+        el.responsesSummary.textContent = "Onaylı yorum: " + adminState.responsesCount;
+        el.responsesList.textContent = "";
+
+        if (!data || data.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "alert alert-info";
+          empty.textContent = "Seçilen ilçede onaylı yorum bulunamadı.";
+          el.responsesList.appendChild(empty);
+          updatePagination(el.responsesPagination, el.responsesPageIndicator, el.responsesPrevBtn, el.responsesNextBtn, 1, 0);
+          return;
+        }
+
+        data.forEach(function (rev) {
+          const card = document.createElement("article");
+          card.className = "review-card";
+
+          const existingResp = Array.isArray(rev.clinic_responses)
+            ? rev.clinic_responses[0]
+            : rev.clinic_responses;
+
+          const h3 = document.createElement("h3");
+          h3.className = "review-clinic-title";
+          h3.textContent = rev.clinic_name + " — İzmir / " + rev.district;
+          card.appendChild(h3);
+
+          const body = document.createElement("p");
+          body.className = "review-body";
+          body.textContent = rev.experience_text;
+          card.appendChild(body);
+
+          const titleInput = document.createElement("input");
+          titleInput.type = "text";
+          titleInput.maxLength = 80;
+          titleInput.value = existingResp && existingResp.responder_title
+            ? existingResp.responder_title
+            : "Klinik Yetkilisi";
+          titleInput.placeholder = "Yanıtlayan unvanı (Örn: Klinik Yetkilisi)";
+
+          const textInput = document.createElement("textarea");
+          textInput.maxLength = 1500;
+          textInput.value = existingResp && existingResp.response_text ? existingResp.response_text : "";
+          textInput.placeholder = "Doğrulanmış klinik cevap hakkı metnini buraya yazınız (en az 10 karakter)...";
+
+          const publishLabel = document.createElement("label");
+          publishLabel.className = "checkbox-inline";
+          const publishCheck = document.createElement("input");
+          publishCheck.type = "checkbox";
+          publishCheck.checked = existingResp ? Boolean(existingResp.is_published) : true;
+          const publishText = document.createElement("span");
+          publishText.textContent = "Yanıtı yayında göster";
+          publishLabel.appendChild(publishCheck);
+          publishLabel.appendChild(publishText);
+
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "btn btn-primary btn-sm";
+          saveBtn.textContent = existingResp ? "Klinik Yanıtını Güncelle" : "Klinik Yanıtı Ekle";
+          saveBtn.addEventListener("click", function () {
+            saveClinicResponse(
+              rev.id,
+              titleInput.value.trim(),
+              textInput.value.trim(),
+              publishCheck.checked
+            );
+          });
+
+          card.appendChild(titleInput);
+          card.appendChild(textInput);
+          card.appendChild(publishLabel);
+          card.appendChild(saveBtn);
+
+          el.responsesList.appendChild(card);
+        });
+
+        updatePagination(
+          el.responsesPagination,
+          el.responsesPageIndicator,
+          el.responsesPrevBtn,
+          el.responsesNextBtn,
+          adminState.responsesPage,
+          adminState.responsesCount
+        );
+      }
+
+      async function saveClinicResponse(reviewId, responderTitle, responseText, isPublished) {
+        setAlert(el.adminFeedback, "", "");
+        if (responseText.length < 10 || responseText.length > 1500) {
+          setAlert(el.adminFeedback, "danger", "Klinik yanıtı 10 ile 1500 karakter arasında olmalıdır.");
+          return;
+        }
+
+        const { error } = await adminState.client
+          .from("clinic_responses")
+          .upsert(
+            {
+              review_id: reviewId,
+              responder_title: responderTitle || "Klinik Yetkilisi",
+              response_text: responseText,
+              is_published: isPublished
+            },
+            { onConflict: "review_id" }
+          );
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Klinik yanıtı kaydedilemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "Klinik yanıtı kaydedildi.");
+        loadApprovedForResponses();
+      }
+
+      function normalizeIzmirDistrict(input) {
+        if (!DATA || !DATA.DISTRICTS || typeof input !== "string") {
+          return null;
+        }
+        const target = input.trim().toLocaleLowerCase("tr-TR");
+        const match = DATA.DISTRICTS.find(function (d) {
+          return d.name.toLocaleLowerCase("tr-TR") === target || d.slug === target;
+        });
+        return match ? match.name : null;
+      }
+
+      function hasRestrictedPersonalInfo(text) {
+        const val = String(text || "");
+        const phoneRegex = /(?:\+?90[\s.-]?)?(?:0?5\d{2}|0?[2-4]\d{2})[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}\b/;
+        const tcRegex = /(?:^|\D)[1-9](?:[\s.-]?\d){10}(?=\D|$)/;
+        const emailRegex = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+        return phoneRegex.test(val) || tcRegex.test(val) || emailRegex.test(val);
+      }
+
+      async function handleSingleClinicSubmit(event) {
+        event.preventDefault();
+        setAlert(el.singleClinicFeedback, "", "");
+
+        const name = el.clinicName.value.trim();
+        const district = normalizeIzmirDistrict(el.clinicDistrict.value);
+        const neighborhood = el.clinicAddress.value.trim();
+        const is247 = el.clinicIs247.checked;
+        const isActive = el.clinicIsActive.checked;
+
+        if (name.length < 2 || name.length > 120) {
+          setAlert(el.singleClinicFeedback, "danger", "Klinik adı 2 ile 120 karakter arasında olmalıdır.");
+          return;
+        }
+        if (!district) {
+          setAlert(el.singleClinicFeedback, "danger", "Lütfen geçerli bir İzmir ilçesi seçiniz.");
+          return;
+        }
+        if (neighborhood.length > 80) {
+          setAlert(el.singleClinicFeedback, "danger", "Adres / semt bilgisi en fazla 80 karakter olabilir.");
+          return;
+        }
+        if (hasRestrictedPersonalInfo(name + " " + neighborhood)) {
+          setAlert(
+            el.singleClinicFeedback,
+            "danger",
+            "Klinik adı veya kurumsal adres alanında telefon numarası, T.C. no veya e-posta bulunmamalıdır."
+          );
+          return;
+        }
+
+        el.singleClinicSubmitBtn.disabled = true;
+        el.singleClinicSubmitBtn.textContent = "Kaydediliyor...";
+
+        const { error } = await adminState.client.from("clinics").insert({
+          name: name,
+          city: "İzmir",
+          district: district,
+          neighborhood: neighborhood || null,
+          is_24_7: is247,
+          is_active: isActive
+        });
+
+        el.singleClinicSubmitBtn.disabled = false;
+        el.singleClinicSubmitBtn.textContent = "Kliniği Kaydet";
+
+        if (error) {
+          if (error.code === "23505") {
+            setAlert(el.singleClinicFeedback, "warning", "Bu ilçede aynı isimde bir klinik zaten kayıtlı.");
+          } else {
+            setAlert(el.singleClinicFeedback, "danger", "Klinik kaydedilemedi: " + error.message);
+          }
+          return;
+        }
+
+        el.singleClinicForm.reset();
+        el.clinicIsActive.checked = true;
+        setAlert(
+          el.singleClinicFeedback,
+          "success",
+          "Klinik başarıyla eklendi: " + name + " (" + district + ")."
+        );
+        adminState.clinicsPage = 1;
+        loadClinics();
+      }
+
+      function parseAndValidateBulkClinics(rawText) {
+        const trimmed = String(rawText || "").trim();
+        if (!trimmed) {
+          return {
+            validRows: [],
+            errors: ["Lütfen JSON formatında en az bir klinik kaydı yapıştırınız."],
+            duplicateInInputCount: 0,
+            truncatedAddressCount: 0
+          };
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(trimmed);
+        } catch (err) {
+          return {
+            validRows: [],
+            errors: ["Geçersiz JSON sözdizimi: " + err.message],
+            duplicateInInputCount: 0,
+            truncatedAddressCount: 0
+          };
+        }
+
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          return {
+            validRows: [],
+            errors: ["JSON verisi boş olmayan bir dizi ([...]) olmalıdır."],
+            duplicateInInputCount: 0,
+            truncatedAddressCount: 0
+          };
+        }
+
+        const errors = [];
+        const validRows = [];
+        const seenKeys = new Set();
+        let duplicateInInputCount = 0;
+        let truncatedAddressCount = 0;
+
+        parsed.forEach(function (item, idx) {
+          const rowNum = idx + 1;
+          if (!item || typeof item !== "object" || Array.isArray(item)) {
+            errors.push("Satır " + rowNum + ": Nesne ({...}) bekleniyor.");
+            return;
+          }
+
+          const name = typeof item.name === "string" ? item.name.trim() : "";
+          const district = normalizeIzmirDistrict(item.district);
+          const rawAddr = typeof item.address === "string"
+            ? item.address.trim()
+            : (typeof item.neighborhood === "string" ? item.neighborhood.trim() : "");
+
+          if (name.length < 2 || name.length > 120) {
+            errors.push("Satır " + rowNum + ": Klinik adı 2–120 karakter olmalıdır.");
+            return;
+          }
+          if (!district) {
+            errors.push("Satır " + rowNum + ": Geçersiz İzmir ilçesi (" + String(item.district || "") + ").");
+            return;
+          }
+          if (hasRestrictedPersonalInfo(name + " " + rawAddr)) {
+            errors.push("Satır " + rowNum + ": Kişisel veri (telefon/e-posta/T.C. no) tespit edildi.");
+            return;
+          }
+
+          let neighborhood = rawAddr || null;
+          if (neighborhood && neighborhood.length > 80) {
+            neighborhood = neighborhood.slice(0, 80);
+            truncatedAddressCount += 1;
+          }
+
+          const dedupKey = name.toLocaleLowerCase("tr-TR") + "|" + district;
+          if (seenKeys.has(dedupKey)) {
+            duplicateInInputCount += 1;
+            return;
+          }
+          seenKeys.add(dedupKey);
+
+          validRows.push({
+            name: name,
+            city: "İzmir",
+            district: district,
+            neighborhood: neighborhood,
+            is_24_7: Boolean(item.is_24_7),
+            is_active: item.is_active === undefined ? true : Boolean(item.is_active)
+          });
+        });
+
+        return {
+          validRows: validRows,
+          errors: errors,
+          duplicateInInputCount: duplicateInInputCount,
+          truncatedAddressCount: truncatedAddressCount
+        };
+      }
+
+      function handleBulkClinicValidate() {
+        const result = parseAndValidateBulkClinics(el.bulkClinicsInput.value);
+        if (result.errors.length > 0) {
+          const preview = result.errors.slice(0, 5).join(" ");
+          const suffix = result.errors.length > 5 ? " (+" + (result.errors.length - 5) + " ek hata)" : "";
+          setAlert(el.bulkClinicFeedback, "danger", preview + suffix);
+          return;
+        }
+        const batchCount = Math.ceil(result.validRows.length / BULK_BATCH_SIZE);
+        let msg =
+          "Doğrulama başarılı: " + result.validRows.length + " geçerli klinik (" +
+          batchCount + " adet 50'lik paket).";
+        if (result.duplicateInInputCount > 0) {
+          msg += " JSON içindeki " + result.duplicateInInputCount + " tekrar elendi.";
+        }
+        if (result.truncatedAddressCount > 0) {
+          msg += " " + result.truncatedAddressCount + " adres 80 karaktere kısaltıldı.";
+        }
+        setAlert(el.bulkClinicFeedback, "info", msg);
+      }
+
+      async function handleBulkClinicImport() {
+        const result = parseAndValidateBulkClinics(el.bulkClinicsInput.value);
+        if (result.errors.length > 0) {
+          const preview = result.errors.slice(0, 5).join(" ");
+          const suffix = result.errors.length > 5 ? " (+" + (result.errors.length - 5) + " ek hata)" : "";
+          setAlert(el.bulkClinicFeedback, "danger", preview + suffix);
+          return;
+        }
+
+        const rows = result.validRows;
+        const totalBatches = Math.ceil(rows.length / BULK_BATCH_SIZE);
+        let insertedCount = 0;
+        let skippedExistingCount = 0;
+
+        el.bulkValidateBtn.disabled = true;
+        el.bulkImportBtn.disabled = true;
+
+        try {
+          for (let i = 0; i < totalBatches; i += 1) {
+            const batch = rows.slice(i * BULK_BATCH_SIZE, (i + 1) * BULK_BATCH_SIZE);
+            setAlert(
+              el.bulkClinicFeedback,
+              "info",
+              "Paket " + (i + 1) + " / " + totalBatches + " aktarılıyor (" + batch.length + " kayıt)..."
+            );
+
+            const { error } = await adminState.client.from("clinics").insert(batch);
+
+            if (!error) {
+              insertedCount += batch.length;
+            } else if (error.code === "23505") {
+              // Bu pakette veritabanında zaten var olan klinikleri atlayıp yenilerini ekle
+              const batchDistricts = Array.from(new Set(batch.map(function (r) { return r.district; })));
+              const { data: existingRows, error: lookupErr } = await adminState.client
+                .from("clinics")
+                .select("name,district")
+                .eq("city", "İzmir")
+                .in("district", batchDistricts);
+
+              if (lookupErr) {
+                throw new Error("Mevcut kayıt kontrolü başarısız: " + lookupErr.message);
+              }
+
+              const existingSet = new Set(
+                (existingRows || []).map(function (r) {
+                  return r.name.trim().toLocaleLowerCase("tr-TR") + "|" + r.district;
+                })
+              );
+
+              const newOnly = batch.filter(function (r) {
+                return !existingSet.has(r.name.trim().toLocaleLowerCase("tr-TR") + "|" + r.district);
+              });
+
+              skippedExistingCount += batch.length - newOnly.length;
+
+              if (newOnly.length > 0) {
+                const { error: retryErr } = await adminState.client.from("clinics").insert(newOnly);
+                if (retryErr) {
+                  throw new Error("Paket " + (i + 1) + " aktarılamadı: " + retryErr.message);
+                }
+                insertedCount += newOnly.length;
+              }
+            } else {
+              throw new Error("Paket " + (i + 1) + " aktarılamadı: " + error.message);
+            }
+
+            if (i + 1 < totalBatches) {
+              await new Promise(function (resolve) { setTimeout(resolve, 150); });
+            }
+          }
+
+          let summary = "Aktarım tamamlandı: " + insertedCount + " yeni klinik eklendi.";
+          if (skippedExistingCount > 0) {
+            summary += " Zaten kayıtlı " + skippedExistingCount + " klinik atlandı.";
+          }
+          if (result.duplicateInInputCount > 0) {
+            summary += " JSON içindeki " + result.duplicateInInputCount + " tekrar elendi.";
+          }
+          setAlert(el.bulkClinicFeedback, "success", summary);
+          el.bulkClinicsInput.value = "";
+          adminState.clinicsPage = 1;
+          loadClinics();
+        } catch (err) {
+          setAlert(
+            el.bulkClinicFeedback,
+            "danger",
+            err.message + " (Şu ana kadar " + insertedCount + " kayıt eklendi.)"
+          );
+        } finally {
+          el.bulkValidateBtn.disabled = false;
+          el.bulkImportBtn.disabled = false;
+        }
+      }
+
+      function sanitizePostgrestTerm(raw) {
+        return String(raw || "")
+          .trim()
+          .replace(/[,()*%]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function buildClinicMapsUrl(name, neighborhood, district) {
+        const parts = [
+          String(name || "").trim(),
+          String(neighborhood || "").trim(),
+          String(district || "").trim(),
+          "İzmir",
+          "Veteriner"
+        ].filter(Boolean);
+        return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(parts.join(" "));
+      }
+
+      function renderClinicTags(tagsEl, clinicObj) {
+        tagsEl.textContent = "";
+        tagsEl.appendChild(createTag("İzmir / " + clinicObj.district));
+        if (clinicObj.neighborhood) {
+          tagsEl.appendChild(createTag(clinicObj.neighborhood));
+        }
+        if (clinicObj.is_24_7) {
+          tagsEl.appendChild(createTag("7/24 Açık", "tag-24-7"));
+        }
+        tagsEl.appendChild(
+          createTag(
+            clinicObj.is_active ? "Aktif" : "Pasif",
+            clinicObj.is_active ? "tag-status-approved" : "tag-status-rejected"
+          )
+        );
+      }
+
+      async function loadClinics() {
+        el.clinicsSummary.textContent = "Yükleniyor...";
+        const district = el.clinicsDistrictFilter.value;
+        const statusFilter = el.clinicsStatusFilter.value;
+        const sortMode = el.clinicsSortFilter.value;
+        const searchRaw = sanitizePostgrestTerm(el.clinicsSearchInput.value);
+        const from = (adminState.clinicsPage - 1) * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+
+        let query = adminState.client
+          .from("clinics")
+          .select(CLINICS_ADMIN_COLUMNS, { count: "exact" })
+          .eq("city", "İzmir");
+
+        if (district) {
+          query = query.eq("district", district);
+        }
+        if (statusFilter === "active") {
+          query = query.eq("is_active", true);
+        } else if (statusFilter === "inactive") {
+          query = query.eq("is_active", false);
+        } else if (statusFilter === "24_7") {
+          query = query.eq("is_24_7", true);
+        }
+        if (searchRaw) {
+          query = query.or("name.ilike.%" + searchRaw + "%,neighborhood.ilike.%" + searchRaw + "%");
+        }
+
+        if (sortMode === "district") {
+          query = query
+            .order("district", { ascending: true })
+            .order("name", { ascending: true });
+        } else if (sortMode === "newest") {
+          query = query.order("created_at", { ascending: false });
+        } else {
+          query = query.order("name", { ascending: true });
+        }
+
+        query = query.range(from, to);
+        const { data, count, error } = await query;
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Klinik listesi alınamadı: " + error.message);
+          return;
+        }
+
+        adminState.clinicsCount = typeof count === "number" ? count : 0;
+        const shownStart = data && data.length > 0 ? from + 1 : 0;
+        const shownEnd = data && data.length > 0 ? from + data.length : 0;
+        el.clinicsSummary.textContent =
+          "Toplam " + adminState.clinicsCount + " klinik" +
+          (shownEnd > 0 ? " • Gösterilen: " + shownStart + "–" + shownEnd : "");
+        el.clinicsList.textContent = "";
+
+        if (!data || data.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "alert alert-info";
+          empty.textContent = "Filtrelere uygun İzmir kliniği bulunamadı.";
+          el.clinicsList.appendChild(empty);
+          updatePagination(el.clinicsPagination, el.clinicsPageIndicator, el.clinicsPrevBtn, el.clinicsNextBtn, 1, 0);
+          return;
+        }
+
+        data.forEach(function (clinic) {
+          const card = document.createElement("article");
+          card.className = "review-card";
+
+          const top = document.createElement("div");
+          top.className = "review-card-top";
+          const left = document.createElement("div");
+
+          const h3 = document.createElement("h3");
+          h3.className = "review-clinic-title";
+          h3.textContent = clinic.name;
+          left.appendChild(h3);
+
+          const tags = document.createElement("div");
+          tags.className = "tags-row";
+          renderClinicTags(tags, clinic);
+          left.appendChild(tags);
+          top.appendChild(left);
+
+          const dateSpan = document.createElement("span");
+          dateSpan.className = "muted";
+          dateSpan.textContent = formatDate(clinic.created_at);
+          top.appendChild(dateSpan);
+          card.appendChild(top);
+
+          // Satır içi doğrudan düzenleme alanları
+          const editGrid = document.createElement("div");
+          editGrid.className = "form-grid";
+
+          const nameField = document.createElement("div");
+          nameField.className = "field";
+          const nameLabel = document.createElement("label");
+          nameLabel.textContent = "Klinik Adı";
+          const nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.maxLength = 120;
+          nameInput.value = clinic.name || "";
+          nameField.appendChild(nameLabel);
+          nameField.appendChild(nameInput);
+
+          const distField = document.createElement("div");
+          distField.className = "field";
+          const distLabel = document.createElement("label");
+          distLabel.textContent = "İzmir İlçesi";
+          const distSelect = document.createElement("select");
+          if (DATA && Array.isArray(DATA.DISTRICTS)) {
+            DATA.DISTRICTS.forEach(function (d) {
+              const opt = document.createElement("option");
+              opt.value = d.name;
+              opt.textContent = d.name;
+              if (d.name === clinic.district) {
+                opt.selected = true;
+              }
+              distSelect.appendChild(opt);
+            });
+          }
+          distField.appendChild(distLabel);
+          distField.appendChild(distSelect);
+
+          const addrField = document.createElement("div");
+          addrField.className = "field";
+          const addrLabel = document.createElement("label");
+          addrLabel.textContent = "Adres / Semt (Kurumsal)";
+          const addrInput = document.createElement("input");
+          addrInput.type = "text";
+          addrInput.maxLength = 80;
+          addrInput.value = clinic.neighborhood || "";
+          addrInput.placeholder = "Örn: Kazımdirik Mah.";
+          addrField.appendChild(addrLabel);
+          addrField.appendChild(addrInput);
+
+          editGrid.appendChild(nameField);
+          editGrid.appendChild(distField);
+          editGrid.appendChild(addrField);
+          card.appendChild(editGrid);
+
+          const flagsRow = document.createElement("div");
+          flagsRow.className = "form-actions";
+
+          const label247 = document.createElement("label");
+          label247.className = "checkbox-inline";
+          const check247 = document.createElement("input");
+          check247.type = "checkbox";
+          check247.checked = Boolean(clinic.is_24_7);
+          const span247 = document.createElement("span");
+          span247.textContent = "7/24 Açık";
+          label247.appendChild(check247);
+          label247.appendChild(span247);
+
+          const labelActive = document.createElement("label");
+          labelActive.className = "checkbox-inline";
+          const checkActive = document.createElement("input");
+          checkActive.type = "checkbox";
+          checkActive.checked = Boolean(clinic.is_active);
+          const spanActive = document.createElement("span");
+          spanActive.textContent = "Aktif";
+          labelActive.appendChild(checkActive);
+          labelActive.appendChild(spanActive);
+
+          flagsRow.appendChild(label247);
+          flagsRow.appendChild(labelActive);
+          card.appendChild(flagsRow);
+
+          const cardAlert = document.createElement("div");
+          cardAlert.className = "alert hidden";
+          cardAlert.setAttribute("role", "alert");
+          card.appendChild(cardAlert);
+
+          const actions = document.createElement("div");
+          actions.className = "mod-actions";
+
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "btn btn-primary btn-sm";
+          saveBtn.textContent = "Değişiklikleri Kaydet";
+
+          const mapsLink = document.createElement("a");
+          mapsLink.className = "btn btn-secondary btn-sm card-action-link";
+          mapsLink.target = "_blank";
+          mapsLink.rel = "noopener noreferrer";
+          mapsLink.textContent = "Google Haritalar'da Gör";
+          mapsLink.href = buildClinicMapsUrl(nameInput.value, addrInput.value, distSelect.value);
+
+          function syncMapsHref() {
+            mapsLink.href = buildClinicMapsUrl(nameInput.value, addrInput.value, distSelect.value);
+          }
+          nameInput.addEventListener("input", syncMapsHref);
+          addrInput.addEventListener("input", syncMapsHref);
+          distSelect.addEventListener("change", syncMapsHref);
+
+          saveBtn.addEventListener("click", function () {
+            saveClinicInlineEdit(
+              clinic.id,
+              {
+                name: nameInput.value.trim(),
+                district: distSelect.value,
+                neighborhood: addrInput.value.trim(),
+                is_24_7: check247.checked,
+                is_active: checkActive.checked
+              },
+              {
+                saveBtn: saveBtn,
+                cardAlert: cardAlert,
+                heading: h3,
+                tags: tags,
+                mapsLink: mapsLink
+              }
+            );
+          });
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.type = "button";
+          deleteBtn.className = "btn btn-danger btn-sm";
+          deleteBtn.textContent = "Sil";
+          deleteBtn.addEventListener("click", function () {
+            deleteClinic(clinic.id, nameInput.value.trim() || clinic.name);
+          });
+
+          actions.appendChild(saveBtn);
+          actions.appendChild(mapsLink);
+          actions.appendChild(deleteBtn);
+          card.appendChild(actions);
+
+          el.clinicsList.appendChild(card);
+        });
+
+        updatePagination(
+          el.clinicsPagination,
+          el.clinicsPageIndicator,
+          el.clinicsPrevBtn,
+          el.clinicsNextBtn,
+          adminState.clinicsPage,
+          adminState.clinicsCount
+        );
+      }
+
+      async function saveClinicInlineEdit(clinicId, fields, uiRefs) {
+        setAlert(uiRefs.cardAlert, "", "");
+        const district = normalizeIzmirDistrict(fields.district);
+
+        if (!fields.name || fields.name.length < 2 || fields.name.length > 120) {
+          setAlert(uiRefs.cardAlert, "danger", "Klinik adı 2 ile 120 karakter arasında olmalıdır.");
+          return;
+        }
+        if (!district) {
+          setAlert(uiRefs.cardAlert, "danger", "Lütfen geçerli bir İzmir ilçesi seçiniz.");
+          return;
+        }
+        if (fields.neighborhood.length > 80) {
+          setAlert(uiRefs.cardAlert, "danger", "Adres / semt bilgisi en fazla 80 karakter olabilir.");
+          return;
+        }
+        if (hasRestrictedPersonalInfo(fields.name + " " + fields.neighborhood)) {
+          setAlert(
+            uiRefs.cardAlert,
+            "danger",
+            "Klinik adı veya adres alanında telefon numarası, T.C. no veya e-posta bulunmamalıdır."
+          );
+          return;
+        }
+
+        uiRefs.saveBtn.disabled = true;
+        uiRefs.saveBtn.textContent = "Kaydediliyor...";
+
+        const updatePayload = {
+          name: fields.name,
+          district: district,
+          neighborhood: fields.neighborhood || null,
+          is_24_7: Boolean(fields.is_24_7),
+          is_active: Boolean(fields.is_active)
+        };
+
+        const { error } = await adminState.client
+          .from("clinics")
+          .update(updatePayload)
+          .eq("id", clinicId);
+
+        uiRefs.saveBtn.disabled = false;
+        uiRefs.saveBtn.textContent = "Değişiklikleri Kaydet";
+
+        if (error) {
+          if (error.code === "23505") {
+            setAlert(uiRefs.cardAlert, "warning", "Bu ilçede aynı isimde başka bir klinik zaten kayıtlı.");
+          } else {
+            setAlert(uiRefs.cardAlert, "danger", "Güncelleme başarısız: " + error.message);
+          }
+          return;
+        }
+
+        uiRefs.heading.textContent = updatePayload.name;
+        renderClinicTags(uiRefs.tags, updatePayload);
+        uiRefs.mapsLink.href = buildClinicMapsUrl(
+          updatePayload.name,
+          updatePayload.neighborhood,
+          updatePayload.district
+        );
+        setAlert(uiRefs.cardAlert, "success", "Değişiklikler kaydedildi.");
+      }
+
+      async function deleteClinic(clinicId, clinicName) {
+        if (!window.confirm('"' + clinicName + '" kliniğini veritabanından silmek istediğinize emin misiniz?')) {
+          return;
+        }
+        setAlert(el.adminFeedback, "", "");
+        const { error } = await adminState.client
+          .from("clinics")
+          .delete()
+          .eq("id", clinicId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Klinik silinemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", '"' + clinicName + '" silindi.');
+        loadClinics();
+      }
+
+      async function loadClinicSuggestions() {
+        el.suggestionsSummary.textContent = "Yükleniyor...";
+        const from = (adminState.suggestionsPage - 1) * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+
+        const { data, count, error } = await adminState.client
+          .from("clinic_suggestions")
+          .select(CLINIC_SUGGESTION_COLUMNS, { count: "exact" })
+          .eq("status", "pending")
+          .order("created_at", { ascending: true })
+          .range(from, to);
+
+        if (error) {
+          const msg = String(error.message || "");
+          if (error.code === "42P01" || error.code === "PGRST205" || msg.includes("clinic_suggestions")) {
+            el.suggestionsSummary.textContent = "Tablo kurulumu bekleniyor";
+            el.suggestionsList.textContent = "";
+            const info = document.createElement("div");
+            info.className = "alert alert-info";
+            info.textContent = "Eksik klinik önerileri için supabase-schema.sql içindeki clinic_suggestions bölümünü SQL Editor'de çalıştırın.";
+            el.suggestionsList.appendChild(info);
+            el.suggestionsPagination.classList.add("hidden");
+            return;
+          }
+          setAlert(el.adminFeedback, "danger", "Klinik önerileri alınamadı: " + msg);
+          return;
+        }
+
+        adminState.suggestionsCount = typeof count === "number" ? count : 0;
+        el.suggestionsSummary.textContent = "Bekleyen öneri: " + adminState.suggestionsCount;
+        el.suggestionsList.textContent = "";
+
+        if (!data || data.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "alert alert-info";
+          empty.textContent = "Bekleyen klinik önerisi bulunmuyor.";
+          el.suggestionsList.appendChild(empty);
+          updatePagination(el.suggestionsPagination, el.suggestionsPageIndicator, el.suggestionsPrevBtn, el.suggestionsNextBtn, 1, 0);
+          return;
+        }
+
+        data.forEach(function (sug) {
+          const card = document.createElement("article");
+          card.className = "review-card";
+
+          const top = document.createElement("div");
+          top.className = "review-card-top";
+          const left = document.createElement("div");
+
+          const h3 = document.createElement("h3");
+          h3.className = "review-clinic-title";
+          h3.textContent = sug.name;
+          left.appendChild(h3);
+
+          const tags = document.createElement("div");
+          tags.className = "tags-row";
+          tags.appendChild(createTag("İzmir / " + sug.district));
+          if (sug.neighborhood) {
+            tags.appendChild(createTag(sug.neighborhood));
+          }
+          if (sug.is_24_7) {
+            tags.appendChild(createTag("7/24 Açık", "tag-24-7"));
+          }
+          tags.appendChild(createTag("pending", "tag-status-pending"));
+          left.appendChild(tags);
+          top.appendChild(left);
+
+          const dateSpan = document.createElement("span");
+          dateSpan.className = "muted";
+          dateSpan.textContent = formatDate(sug.created_at);
+          top.appendChild(dateSpan);
+          card.appendChild(top);
+
+          if (sug.suggestion_note) {
+            const noteP = document.createElement("p");
+            noteP.className = "review-body";
+            noteP.textContent = "Not: " + sug.suggestion_note;
+            card.appendChild(noteP);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "mod-actions";
+
+          const approveBtn = document.createElement("button");
+          approveBtn.type = "button";
+          approveBtn.className = "btn btn-success btn-sm";
+          approveBtn.textContent = "Onayla ve Kliniği Ekle";
+          approveBtn.addEventListener("click", function () {
+            approveClinicSuggestion(sug);
+          });
+
+          const sugMapsLink = document.createElement("a");
+          sugMapsLink.className = "btn btn-secondary btn-sm card-action-link";
+          sugMapsLink.href = buildClinicMapsUrl(sug.name, sug.neighborhood, sug.district);
+          sugMapsLink.target = "_blank";
+          sugMapsLink.rel = "noopener noreferrer";
+          sugMapsLink.textContent = "Google Haritalar'da Gör";
+
+          const rejectBtn = document.createElement("button");
+          rejectBtn.type = "button";
+          rejectBtn.className = "btn btn-danger btn-sm";
+          rejectBtn.textContent = "Reddet";
+          rejectBtn.addEventListener("click", function () {
+            rejectClinicSuggestion(sug.id);
+          });
+
+          actions.appendChild(approveBtn);
+          actions.appendChild(sugMapsLink);
+          actions.appendChild(rejectBtn);
+          card.appendChild(actions);
+
+          el.suggestionsList.appendChild(card);
+        });
+
+        updatePagination(
+          el.suggestionsPagination,
+          el.suggestionsPageIndicator,
+          el.suggestionsPrevBtn,
+          el.suggestionsNextBtn,
+          adminState.suggestionsPage,
+          adminState.suggestionsCount
+        );
+      }
+
+      async function approveClinicSuggestion(sug) {
+        setAlert(el.adminFeedback, "", "");
+        const { error: insertErr } = await adminState.client.from("clinics").insert({
+          name: sug.name,
+          city: "İzmir",
+          district: sug.district,
+          neighborhood: sug.neighborhood || null,
+          is_24_7: Boolean(sug.is_24_7),
+          is_active: true
+        });
+
+        if (insertErr && insertErr.code !== "23505") {
+          setAlert(el.adminFeedback, "danger", "Klinik eklenemedi: " + insertErr.message);
+          return;
+        }
+
+        const { error: updErr } = await adminState.client
+          .from("clinic_suggestions")
+          .update({
+            status: "approved",
+            moderation_note: insertErr && insertErr.code === "23505" ? "Klinik zaten listede mevcuttu." : null,
+            moderated_at: new Date().toISOString()
+          })
+          .eq("id", sug.id);
+
+        if (updErr) {
+          setAlert(el.adminFeedback, "warning", "Klinik işlendi ancak öneri durumu güncellenemedi: " + updErr.message);
+          return;
+        }
+
+        setAlert(
+          el.adminFeedback,
+          "success",
+          insertErr && insertErr.code === "23505"
+            ? "Klinik zaten kayıtlıydı; öneri onaylandı."
+            : "Önerilen klinik rehbere eklendi ve öneri onaylandı."
+        );
+        loadClinicSuggestions();
+        loadClinics();
+      }
+
+      async function rejectClinicSuggestion(suggestionId) {
+        setAlert(el.adminFeedback, "", "");
+        const { error } = await adminState.client
+          .from("clinic_suggestions")
+          .update({
+            status: "rejected",
+            moderated_at: new Date().toISOString()
+          })
+          .eq("id", suggestionId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Öneri reddedilemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "Klinik önerisi reddedildi.");
+        loadClinicSuggestions();
+      }
+
+      async function loadPlatformFeedback() {
+        el.feedbackSummary.textContent = "Yükleniyor...";
+        const from = (adminState.feedbackPage - 1) * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+        const statusFilter = el.feedbackStatusFilter.value;
+
+        let query = adminState.client
+          .from("platform_feedback")
+          .select(PLATFORM_FEEDBACK_COLUMNS, { count: "exact" })
+          .order("created_at", { ascending: false })
+          .range(from, to);
+
+        if (statusFilter !== "all") {
+          query = query.eq("status", statusFilter);
+        }
+
+        const { data, count, error } = await query;
+
+        if (error) {
+          el.feedbackList.textContent = "";
+          if (error.code === "42P01" || error.code === "PGRST205") {
+            el.feedbackSummary.textContent = "Görüş/öneri tablosu henüz oluşturulmamış.";
+            setAlert(
+              el.adminFeedback,
+              "warning",
+              "platform_feedback tablosu veritabanında bulunamadı. Lütfen supabase-schema.sql içindeki güncel bölümü SQL Editor üzerinden çalıştırın."
+            );
+            el.feedbackPagination.classList.add("hidden");
+            return;
+          }
+          setAlert(el.adminFeedback, "danger", "Görüş ve öneriler alınamadı: " + error.message);
+          return;
+        }
+
+        const rows = data || [];
+        adminState.feedbackCount = typeof count === "number" ? count : rows.length;
+        el.feedbackSummary.textContent = "Toplam " + adminState.feedbackCount + " görüş/öneri kaydı";
+        el.feedbackList.textContent = "";
+
+        if (rows.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "Seçilen filtrede görüş veya öneri kaydı bulunmuyor.";
+          el.feedbackList.appendChild(empty);
+          updatePagination(
+            el.feedbackPagination,
+            el.feedbackPageIndicator,
+            el.feedbackPrevBtn,
+            el.feedbackNextBtn,
+            adminState.feedbackPage,
+            0
+          );
+          return;
+        }
+
+        rows.forEach(function (item) {
+          const card = document.createElement("article");
+          card.className = "review-card";
+
+          const top = document.createElement("div");
+          top.className = "review-card-top";
+
+          const left = document.createElement("div");
+          const h3 = document.createElement("h3");
+          h3.className = "review-clinic-title";
+          h3.textContent = item.title;
+          left.appendChild(h3);
+
+          const tags = document.createElement("div");
+          tags.className = "tags-row";
+          tags.appendChild(createTag(FEEDBACK_TOPIC_LABELS[item.topic] || item.topic, "tag-verified"));
+          tags.appendChild(createTag(item.author_alias || "Anonim Kullanıcı"));
+
+          let statusTagClass = "";
+          if (item.status === "new") {
+            statusTagClass = "tag-status-pending";
+          } else if (item.status === "reviewed") {
+            statusTagClass = "tag-status-approved";
+          }
+          tags.appendChild(
+            createTag(
+              (FEEDBACK_STATUS_LABELS[item.status] || item.status) + " (" + item.status + ")",
+              statusTagClass
+            )
+          );
+          left.appendChild(tags);
+          top.appendChild(left);
+
+          const dateSpan = document.createElement("span");
+          dateSpan.className = "muted";
+          dateSpan.textContent = formatDate(item.created_at);
+          top.appendChild(dateSpan);
+          card.appendChild(top);
+
+          const body = document.createElement("p");
+          body.className = "review-body";
+          body.textContent = item.message;
+          card.appendChild(body);
+
+          if (item.reviewed_at) {
+            const revSpan = document.createElement("span");
+            revSpan.className = "muted";
+            revSpan.textContent = "Son işlem tarihi: " + formatDate(item.reviewed_at);
+            card.appendChild(revSpan);
+          }
+
+          const noteField = document.createElement("div");
+          noteField.className = "field";
+          const noteLabel = document.createElement("label");
+          noteLabel.textContent = "Moderatör Notu (İsteğe Bağlı)";
+          const noteInput = document.createElement("input");
+          noteInput.type = "text";
+          noteInput.maxLength = 500;
+          noteInput.value = item.moderator_note || "";
+          noteInput.placeholder = "İnceleme veya aksiyon notu...";
+          noteField.appendChild(noteLabel);
+          noteField.appendChild(noteInput);
+          card.appendChild(noteField);
+
+          const actions = document.createElement("div");
+          actions.className = "mod-actions";
+
+          const markNewBtn = document.createElement("button");
+          markNewBtn.type = "button";
+          markNewBtn.className = "btn btn-secondary btn-sm";
+          markNewBtn.textContent = "Yeni (new)";
+          markNewBtn.disabled = item.status === "new";
+          markNewBtn.addEventListener("click", function () {
+            updatePlatformFeedbackStatus(item.id, "new", noteInput.value);
+          });
+
+          const markReviewedBtn = document.createElement("button");
+          markReviewedBtn.type = "button";
+          markReviewedBtn.className = "btn btn-success btn-sm";
+          markReviewedBtn.textContent = "İncelendi (reviewed)";
+          markReviewedBtn.disabled = item.status === "reviewed";
+          markReviewedBtn.addEventListener("click", function () {
+            updatePlatformFeedbackStatus(item.id, "reviewed", noteInput.value);
+          });
+
+          const markArchivedBtn = document.createElement("button");
+          markArchivedBtn.type = "button";
+          markArchivedBtn.className = "btn btn-secondary btn-sm";
+          markArchivedBtn.textContent = "Arşivle (archived)";
+          markArchivedBtn.disabled = item.status === "archived";
+          markArchivedBtn.addEventListener("click", function () {
+            updatePlatformFeedbackStatus(item.id, "archived", noteInput.value);
+          });
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.type = "button";
+          deleteBtn.className = "btn btn-danger btn-sm";
+          deleteBtn.textContent = "Sil";
+          deleteBtn.addEventListener("click", function () {
+            deletePlatformFeedback(item.id, item.title);
+          });
+
+          actions.appendChild(markNewBtn);
+          actions.appendChild(markReviewedBtn);
+          actions.appendChild(markArchivedBtn);
+          actions.appendChild(deleteBtn);
+          card.appendChild(actions);
+
+          el.feedbackList.appendChild(card);
+        });
+
+        updatePagination(
+          el.feedbackPagination,
+          el.feedbackPageIndicator,
+          el.feedbackPrevBtn,
+          el.feedbackNextBtn,
+          adminState.feedbackPage,
+          adminState.feedbackCount
+        );
+      }
+
+      async function updatePlatformFeedbackStatus(feedbackId, nextStatus, rawNote) {
+        setAlert(el.adminFeedback, "", "");
+        const trimmedNote = typeof rawNote === "string" ? rawNote.trim() : "";
+        const payload = {
+          status: nextStatus,
+          moderator_note: trimmedNote || null,
+          reviewed_at: nextStatus === "new" ? null : new Date().toISOString()
+        };
+
+        const { error } = await adminState.client
+          .from("platform_feedback")
+          .update(payload)
+          .eq("id", feedbackId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Görüş durumu güncellenemedi: " + error.message);
+          return;
+        }
+
+        setAlert(
+          el.adminFeedback,
+          "success",
+          "Görüş durumu güncellendi: " + (FEEDBACK_STATUS_LABELS[nextStatus] || nextStatus) + " (" + nextStatus + ")."
+        );
+        loadPlatformFeedback();
+      }
+
+      async function deletePlatformFeedback(feedbackId, title) {
+        if (!window.confirm("\"" + title + "\" başlıklı görüş/öneri kaydını kalıcı olarak silmek istiyor musunuz?")) {
+          return;
+        }
+        setAlert(el.adminFeedback, "", "");
+        const { error } = await adminState.client
+          .from("platform_feedback")
+          .delete()
+          .eq("id", feedbackId);
+
+        if (error) {
+          setAlert(el.adminFeedback, "danger", "Görüş/öneri kaydı silinemedi: " + error.message);
+          return;
+        }
+
+        setAlert(el.adminFeedback, "success", "Görüş/öneri kaydı kalıcı olarak silindi.");
+        if (adminState.feedbackPage > 1 && el.feedbackList.children.length <= 1) {
+          adminState.feedbackPage -= 1;
+        }
+        loadPlatformFeedback();
+      }
+
+      function bind() {
+        el.loginForm.addEventListener("submit", handleLogin);
+        el.logoutBtn.addEventListener("click", handleLogout);
+
+        el.tabBtnPending.addEventListener("click", function () { switchTab("pending"); });
+        el.tabBtnReports.addEventListener("click", function () { switchTab("reports"); });
+        el.tabBtnResponses.addEventListener("click", function () { switchTab("responses"); });
+        el.tabBtnClinics.addEventListener("click", function () { switchTab("clinics"); });
+        el.tabBtnFeedback.addEventListener("click", function () { switchTab("feedback"); });
+
+        el.refreshPendingBtn.addEventListener("click", loadPendingReviews);
+        el.pendingPrevBtn.addEventListener("click", function () {
+          if (adminState.pendingPage > 1) {
+            adminState.pendingPage -= 1;
+            loadPendingReviews();
+          }
+        });
+        el.pendingNextBtn.addEventListener("click", function () {
+          const total = Math.max(1, Math.ceil(adminState.pendingCount / PAGE_SIZE));
+          if (adminState.pendingPage < total) {
+            adminState.pendingPage += 1;
+            loadPendingReviews();
+          }
+        });
+
+        el.reportStatusFilter.addEventListener("change", function () {
+          adminState.reportsPage = 1;
+          loadReports();
+        });
+        el.refreshReportsBtn.addEventListener("click", loadReports);
+        el.reportsPrevBtn.addEventListener("click", function () {
+          if (adminState.reportsPage > 1) {
+            adminState.reportsPage -= 1;
+            loadReports();
+          }
+        });
+        el.reportsNextBtn.addEventListener("click", function () {
+          const total = Math.max(1, Math.ceil(adminState.reportsCount / PAGE_SIZE));
+          if (adminState.reportsPage < total) {
+            adminState.reportsPage += 1;
+            loadReports();
+          }
+        });
+
+        el.responseDistrictFilter.addEventListener("change", function () {
+          adminState.responsesPage = 1;
+          loadApprovedForResponses();
+        });
+        el.refreshResponsesBtn.addEventListener("click", loadApprovedForResponses);
+        el.responsesPrevBtn.addEventListener("click", function () {
+          if (adminState.responsesPage > 1) {
+            adminState.responsesPage -= 1;
+            loadApprovedForResponses();
+          }
+        });
+        el.responsesNextBtn.addEventListener("click", function () {
+          const total = Math.max(1, Math.ceil(adminState.responsesCount / PAGE_SIZE));
+          if (adminState.responsesPage < total) {
+            adminState.responsesPage += 1;
+            loadApprovedForResponses();
+          }
+        });
+
+        el.singleClinicForm.addEventListener("submit", handleSingleClinicSubmit);
+        el.bulkValidateBtn.addEventListener("click", handleBulkClinicValidate);
+        el.bulkImportBtn.addEventListener("click", handleBulkClinicImport);
+        el.clinicsFilterForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          adminState.clinicsPage = 1;
+          loadClinics();
+        });
+        el.clinicsFilterResetBtn.addEventListener("click", function () {
+          el.clinicsFilterForm.reset();
+          adminState.clinicsPage = 1;
+          loadClinics();
+        });
+        el.clinicsDistrictFilter.addEventListener("change", function () {
+          adminState.clinicsPage = 1;
+          loadClinics();
+        });
+        el.clinicsStatusFilter.addEventListener("change", function () {
+          adminState.clinicsPage = 1;
+          loadClinics();
+        });
+        el.clinicsSortFilter.addEventListener("change", function () {
+          adminState.clinicsPage = 1;
+          loadClinics();
+        });
+        el.refreshClinicsBtn.addEventListener("click", loadClinics);
+        el.clinicsPrevBtn.addEventListener("click", function () {
+          if (adminState.clinicsPage > 1) {
+            adminState.clinicsPage -= 1;
+            loadClinics();
+          }
+        });
+        el.clinicsNextBtn.addEventListener("click", function () {
+          const total = Math.max(1, Math.ceil(adminState.clinicsCount / PAGE_SIZE));
+          if (adminState.clinicsPage < total) {
+            adminState.clinicsPage += 1;
+            loadClinics();
+          }
+        });
+        el.clinicsPageJumpBtn.addEventListener("click", function () {
+          const total = Math.max(1, Math.ceil(adminState.clinicsCount / PAGE_SIZE));
+          const requested = Number.parseInt(el.clinicsPageJump.value.trim(), 10);
+          if (!Number.isInteger(requested) || requested < 1) {
+            return;
+          }
+          adminState.clinicsPage = Math.min(total, requested);
+          el.clinicsPageJump.value = "";
+          loadClinics();
+        });
+
+        el.refreshSuggestionsBtn.addEventListener("click", loadClinicSuggestions);
+        el.suggestionsPrevBtn.addEventListener("click", function () {
+          if (adminState.suggestionsPage > 1) {
+            adminState.suggestionsPage -= 1;
+            loadClinicSuggestions();
+          }
+        });
+        el.suggestionsNextBtn.addEventListener("click", function () {
+          const total = Math.max(1, Math.ceil(adminState.suggestionsCount / PAGE_SIZE));
+          if (adminState.suggestionsPage < total) {
+            adminState.suggestionsPage += 1;
+            loadClinicSuggestions();
+          }
+        });
+
+        el.feedbackStatusFilter.addEventListener("change", function () {
+          adminState.feedbackPage = 1;
+          loadPlatformFeedback();
+        });
+        el.refreshFeedbackBtn.addEventListener("click", loadPlatformFeedback);
+        el.feedbackPrevBtn.addEventListener("click", function () {
+          if (adminState.feedbackPage > 1) {
+            adminState.feedbackPage -= 1;
+            loadPlatformFeedback();
+          }
+        });
+        el.feedbackNextBtn.addEventListener("click", function () {
+          const total = Math.max(1, Math.ceil(adminState.feedbackCount / PAGE_SIZE));
+          if (adminState.feedbackPage < total) {
+            adminState.feedbackPage += 1;
+            loadPlatformFeedback();
+          }
+        });
+      }
+
+      function init() {
+        cache();
+        populateDistrictFilter();
+        bind();
+
+        adminState.isConfigured = isConfigured();
+        if (adminState.isConfigured) {
+          adminState.client = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+          el.configBanner.classList.add("hidden");
+          checkSessionAndBoot();
+        } else {
+          el.configBanner.classList.remove("hidden");
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", init);
+    })();
+  </script>
+  <script src="theme.js?v=20261204-3"></script>
+</body>
+</html>
