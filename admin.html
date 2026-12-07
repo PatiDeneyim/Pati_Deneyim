@@ -100,7 +100,7 @@
           İtiraz / Kaldırma Talepleri
         </button>
         <button type="button" id="tab-btn-responses" class="btn tab-btn" role="tab" aria-selected="false">
-          Onaylı Yorumlar &amp; Klinik Yanıtı
+          Yayın &amp; Kaldırılan Yorumlar
         </button>
         <button type="button" id="tab-btn-clinics" class="btn tab-btn" role="tab" aria-selected="false">
           İzmir Klinik Yönetimi
@@ -154,9 +154,18 @@
         </div>
       </div>
 
-      <!-- Sekme 3: Onaylı Yorumlar ve Klinik Yanıtı Yönetimi -->
+      <!-- Sekme 3: Yayın, Kaldırılan Yorumlar ve Klinik Yanıtı Yönetimi -->
       <div id="tab-responses" class="stack-md hidden">
         <form id="responses-filter-form" class="form-grid" novalidate>
+          <div class="field">
+            <label for="response-status-filter">Yorum Durumu</label>
+            <select id="response-status-filter">
+              <option value="approved">Onaylı / Yayında (approved)</option>
+              <option value="removed">Yayından Kaldırılanlar (removed)</option>
+              <option value="rejected">Reddedilenler (rejected)</option>
+              <option value="all">Tümü (Yayında + Kaldırılan + Reddedilen)</option>
+            </select>
+          </div>
           <div class="field">
             <label for="response-search-input">Klinik Adı veya Yorum Ara</label>
             <input
@@ -399,7 +408,8 @@
       <div id="tab-archive" class="stack-md hidden">
         <div class="alert alert-info" role="note">
           Bu arşiv; ayrı arşivlenen, yayın öncesi düzenlenen, reddedilen, yayından kaldırılan veya silinen tüm
-          yorum/mesajların kalıcı kopyalarını saklar. Kayıtlar asıl tablolardan silinse dahi buradaki arşiv kopyaları korunur.
+          yorum/mesajların kopyalarını saklar. Asıl tablolardan silinen kayıtlar arşivde korunur; moderatör isterse
+          kayıtları buradan da kalıcı olarak silebilir.
         </div>
         <div class="form-grid">
           <div class="field">
@@ -509,6 +519,7 @@
         "id",
         "clinic_name",
         "district",
+        "status",
         "is_24_7_visit",
         "pet_type",
         "visit_period",
@@ -630,6 +641,7 @@
         el.reportsPageIndicator = document.getElementById("reports-page-indicator");
 
         el.responsesFilterForm = document.getElementById("responses-filter-form");
+        el.responseStatusFilter = document.getElementById("response-status-filter");
         el.responseSearchInput = document.getElementById("response-search-input");
         el.responseDistrictFilter = document.getElementById("response-district-filter");
         el.responsesFilterResetBtn = document.getElementById("responses-filter-reset-btn");
@@ -1792,6 +1804,7 @@
 
       async function loadApprovedForResponses() {
         el.responsesSummary.textContent = "Yükleniyor...";
+        const statusFilter = el.responseStatusFilter.value || "approved";
         const district = el.responseDistrictFilter.value;
         const searchRaw = sanitizePostgrestTerm(el.responseSearchInput.value);
         const from = (adminState.responsesPage - 1) * PAGE_SIZE;
@@ -1801,8 +1814,13 @@
           .from("reviews")
           .select(APPROVED_FOR_RESPONSE_COLUMNS, { count: "exact" })
           .eq("city", "İzmir")
-          .eq("status", "approved")
           .order("created_at", { ascending: false });
+
+        if (statusFilter === "all") {
+          query = query.in("status", ["approved", "removed", "rejected"]);
+        } else {
+          query = query.eq("status", statusFilter);
+        }
 
         if (district) {
           query = query.eq("district", district);
@@ -1818,24 +1836,35 @@
 
         if (error) {
           if (await handleExpiredModeratorSession(error)) { return; }
-          setAlert(el.adminFeedback, "danger", "Onaylı yorumlar alınamadı: " + error.message);
+          setAlert(el.adminFeedback, "danger", "Yorumlar alınamadı: " + error.message);
           return;
         }
 
         adminState.responsesCount = typeof count === "number" ? count : 0;
-        el.responsesSummary.textContent = "Onaylı yorum: " + adminState.responsesCount;
+        const statusSummaryLabels = {
+          approved: "Onaylı yorum: ",
+          removed: "Yayından kaldırılan yorum: ",
+          rejected: "Reddedilen yorum: ",
+          all: "Toplam yorum: "
+        };
+        el.responsesSummary.textContent = (statusSummaryLabels[statusFilter] || "Toplam yorum: ") + adminState.responsesCount;
         el.responsesList.textContent = "";
 
         if (!data || data.length === 0) {
           const empty = document.createElement("div");
           empty.className = "alert alert-info";
-          empty.textContent = "Seçilen filtrede onaylı yorum bulunamadı.";
+          empty.textContent = "Seçilen durum ve filtrede yorum bulunamadı.";
           el.responsesList.appendChild(empty);
           updatePagination(el.responsesPagination, el.responsesPageIndicator, el.responsesPrevBtn, el.responsesNextBtn, 1, 0);
           return;
         }
 
         const petLabels = { kedi: "Kedi", kopek: "Köpek", egzotik: "Egzotik / Kuş" };
+        const reviewStatusLabels = {
+          approved: "Yayında (approved)",
+          removed: "Yayından Kaldırıldı (removed)",
+          rejected: "Reddedildi (rejected)"
+        };
         const ratingCats = DATA && Array.isArray(DATA.RATING_CATEGORIES) ? DATA.RATING_CATEGORIES : [];
         const districts = DATA && Array.isArray(DATA.DISTRICTS) ? DATA.DISTRICTS : [];
 
@@ -1864,7 +1893,12 @@
           if (rev.is_24_7_visit) {
             tags.appendChild(createTag("7/24", "tag-24-7"));
           }
-          tags.appendChild(createTag("approved", "tag-status-approved"));
+          tags.appendChild(
+            createTag(
+              reviewStatusLabels[rev.status] || rev.status,
+              rev.status === "approved" ? "tag-status-approved" : "tag-status-rejected"
+            )
+          );
           left.appendChild(tags);
           top.appendChild(left);
 
@@ -1903,7 +1937,7 @@
           const editSummary = document.createElement("summary");
           editSummary.style.cursor = "pointer";
           editSummary.style.fontWeight = "700";
-          editSummary.textContent = "Onaylı Yorumu Düzenle";
+          editSummary.textContent = "Yorumu ve Puanlamayı Düzenle";
           editDetails.appendChild(editSummary);
 
           const editWrap = document.createElement("div");
@@ -2071,11 +2105,7 @@
           modNoteField.appendChild(modNoteInput);
           editWrap.appendChild(modNoteField);
 
-          const saveReviewBtn = document.createElement("button");
-          saveReviewBtn.type = "button";
-          saveReviewBtn.className = "btn btn-primary btn-sm";
-          saveReviewBtn.textContent = "Yorum Değişikliklerini Kaydet";
-          saveReviewBtn.addEventListener("click", function () {
+          function collectReviewEditPayload() {
             const payload = {
               clinic_name: nameInput.value.trim(),
               district: distSelect.value,
@@ -2090,9 +2120,33 @@
               const rawVal = ratingInputs[key].value;
               payload[key] = rawVal === "" ? null : Number.parseInt(rawVal, 10);
             });
-            updateApprovedReview(rev, payload);
+            return payload;
+          }
+
+          const editBtnRow = document.createElement("div");
+          editBtnRow.className = "mod-actions";
+
+          const saveReviewBtn = document.createElement("button");
+          saveReviewBtn.type = "button";
+          saveReviewBtn.className = "btn btn-primary btn-sm";
+          saveReviewBtn.textContent = "Yorum Değişikliklerini Kaydet";
+          saveReviewBtn.addEventListener("click", function () {
+            updateApprovedReview(rev, collectReviewEditPayload(), false);
           });
-          editWrap.appendChild(saveReviewBtn);
+          editBtnRow.appendChild(saveReviewBtn);
+
+          if (rev.status !== "approved") {
+            const saveAndRepublishBtn = document.createElement("button");
+            saveAndRepublishBtn.type = "button";
+            saveAndRepublishBtn.className = "btn btn-success btn-sm";
+            saveAndRepublishBtn.textContent = "Düzenleyip Tekrar Yayına Al";
+            saveAndRepublishBtn.addEventListener("click", function () {
+              updateApprovedReview(rev, collectReviewEditPayload(), true);
+            });
+            editBtnRow.appendChild(saveAndRepublishBtn);
+          }
+
+          editWrap.appendChild(editBtnRow);
 
           editDetails.appendChild(editWrap);
           card.appendChild(editDetails);
@@ -2162,7 +2216,7 @@
           respDetails.appendChild(respWrap);
           card.appendChild(respDetails);
 
-          // 3) Arşive Kopyala / Yayından Kaldır / Kalıcı Sil İşlemleri
+          // 3) Arşive Kopyala / Yayından Kaldır veya Tekrar Yayına Al / Kalıcı Sil İşlemleri
           const modActions = document.createElement("div");
           modActions.className = "mod-actions";
 
@@ -2171,16 +2225,29 @@
           archiveApprovedBtn.className = "btn btn-secondary btn-sm";
           archiveApprovedBtn.textContent = "Arşive Kopyala";
           archiveApprovedBtn.addEventListener("click", function () {
-            manualArchiveReview(rev, expTextarea.value.trim(), modNoteInput.value.trim(), "approved");
+            manualArchiveReview(rev, expTextarea.value.trim(), modNoteInput.value.trim(), rev.status || "approved");
           });
+          modActions.appendChild(archiveApprovedBtn);
 
-          const unpublishBtn = document.createElement("button");
-          unpublishBtn.type = "button";
-          unpublishBtn.className = "btn btn-secondary btn-sm";
-          unpublishBtn.textContent = "Yayından Kaldır";
-          unpublishBtn.addEventListener("click", function () {
-            unpublishApprovedReview(rev, modNoteInput.value.trim());
-          });
+          if (rev.status === "approved") {
+            const unpublishBtn = document.createElement("button");
+            unpublishBtn.type = "button";
+            unpublishBtn.className = "btn btn-secondary btn-sm";
+            unpublishBtn.textContent = "Yayından Kaldır";
+            unpublishBtn.addEventListener("click", function () {
+              unpublishApprovedReview(rev, modNoteInput.value.trim());
+            });
+            modActions.appendChild(unpublishBtn);
+          } else {
+            const republishBtn = document.createElement("button");
+            republishBtn.type = "button";
+            republishBtn.className = "btn btn-success btn-sm";
+            republishBtn.textContent = "Tekrar Yayına Al";
+            republishBtn.addEventListener("click", function () {
+              republishReview(rev, modNoteInput.value.trim());
+            });
+            modActions.appendChild(republishBtn);
+          }
 
           const deleteRevBtn = document.createElement("button");
           deleteRevBtn.type = "button";
@@ -2190,8 +2257,6 @@
             deleteApprovedReview(rev, modNoteInput.value.trim());
           });
 
-          modActions.appendChild(archiveApprovedBtn);
-          modActions.appendChild(unpublishBtn);
           modActions.appendChild(deleteRevBtn);
           card.appendChild(modActions);
 
@@ -2208,7 +2273,7 @@
         );
       }
 
-      async function updateApprovedReview(rev, data) {
+      async function updateApprovedReview(rev, data, republishAfterSave) {
         setAlert(el.adminFeedback, "", "");
         const reviewId = rev.id;
         const validDistrict = normalizeIzmirDistrict(data.district);
@@ -2260,6 +2325,9 @@
           moderation_note: data.moderation_note || null,
           moderated_at: new Date().toISOString()
         };
+        if (republishAfterSave) {
+          updatePayload.status = "approved";
+        }
 
         const wasTextEdited = data.experience_text !== String(rev.experience_text || "").trim();
         if (wasTextEdited) {
@@ -2272,8 +2340,8 @@
             sender_alias: rev.author_alias,
             original_text: rev.experience_text,
             edited_text: data.experience_text,
-            source_status: "approved",
-            moderator_note: data.moderation_note || "Onaylı yorum metni düzenlendi.",
+            source_status: republishAfterSave ? "approved" : (rev.status || "approved"),
+            moderator_note: data.moderation_note || "Yorum metni moderasyonca düzenlendi.",
             metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period, overall_score: rev.overall_score },
             source_created_at: rev.created_at
           });
@@ -2287,10 +2355,44 @@
 
         if (error) {
           if (await handleExpiredModeratorSession(error)) { return; }
-          setAlert(el.adminFeedback, "danger", "Onaylı yorum güncellenemedi: " + error.message);
+          setAlert(el.adminFeedback, "danger", "Yorum güncellenemedi: " + error.message);
           return;
         }
-        setAlert(el.adminFeedback, "success", "\"" + data.clinic_name + "\" için onaylı yorum güncellendi.");
+        setAlert(
+          el.adminFeedback,
+          "success",
+          republishAfterSave
+            ? "\"" + data.clinic_name + "\" için yorum ve puanlama güncellenerek tekrar yayına alındı."
+            : "\"" + data.clinic_name + "\" için yorum ve puanlama güncellendi."
+        );
+        loadApprovedForResponses();
+      }
+
+      async function republishReview(rev, note) {
+        const reviewId = rev.id;
+        const clinicName = rev.clinic_name;
+        if (!window.confirm("\"" + clinicName + "\" hakkındaki bu yorumu tekrar yayına (approved) almak istiyor musunuz?")) {
+          return;
+        }
+        setAlert(el.adminFeedback, "", "");
+        const { error } = await adminState.client
+          .from("reviews")
+          .update({
+            status: "approved",
+            moderation_note: note || null,
+            moderated_at: new Date().toISOString()
+          })
+          .eq("id", reviewId);
+
+        if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
+          setAlert(el.adminFeedback, "danger", "Yorum tekrar yayına alınamadı: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "\"" + clinicName + "\" için yorum tekrar yayına alındı.");
+        if (adminState.responsesPage > 1 && el.responsesList.children.length <= 1) {
+          adminState.responsesPage -= 1;
+        }
         loadApprovedForResponses();
       }
 
@@ -2352,7 +2454,7 @@
           district: rev.district,
           sender_alias: rev.author_alias,
           original_text: rev.experience_text,
-          source_status: "approved",
+          source_status: rev.status || "approved",
           moderator_note: note || "Moderatör tarafından kalıcı silindi (arşivde korundu).",
           metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period, overall_score: rev.overall_score },
           source_created_at: rev.created_at
@@ -3688,7 +3790,17 @@
           saveNoteBtn.addEventListener("click", function () {
             updateArchiveNote(entry.id, noteInput.value.trim());
           });
+
+          const deleteArchBtn = document.createElement("button");
+          deleteArchBtn.type = "button";
+          deleteArchBtn.className = "btn btn-danger btn-sm";
+          deleteArchBtn.textContent = "Arşivden Kalıcı Sil";
+          deleteArchBtn.addEventListener("click", function () {
+            deleteArchiveEntry(entry.id, entry.clinic_name || entry.subject || "Arşiv Kaydı");
+          });
+
           actions.appendChild(saveNoteBtn);
+          actions.appendChild(deleteArchBtn);
           card.appendChild(actions);
 
           el.archiveList.appendChild(card);
@@ -3717,6 +3829,47 @@
           return;
         }
         setAlert(el.adminFeedback, "success", "Arşiv notu güncellendi.");
+      }
+
+      async function deleteArchiveEntry(archiveId, label) {
+        if (!window.confirm("\"" + label + "\" arşiv kaydını Mesaj Arşivi'nden kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.")) {
+          return;
+        }
+        setAlert(el.adminFeedback, "", "");
+        const { data, error } = await adminState.client
+          .from("moderation_archive")
+          .delete()
+          .eq("id", archiveId)
+          .select("id");
+
+        if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
+          if (error.code === "42501") {
+            setAlert(
+              el.adminFeedback,
+              "warning",
+              "Arşivden silme izni henüz aktif değil. Supabase SQL Editor'de supabase-schema.sql içindeki moderation_archive_moderator_delete politikasını ve GRANT DELETE komutunu çalıştırın."
+            );
+            return;
+          }
+          setAlert(el.adminFeedback, "danger", "Arşiv kaydı silinemedi: " + error.message);
+          return;
+        }
+
+        if (!Array.isArray(data) || data.length === 0) {
+          setAlert(
+            el.adminFeedback,
+            "warning",
+            "Kayıt silinemedi (yetki politikası eksik olabilir). Supabase SQL Editor'de moderation_archive_moderator_delete ve GRANT DELETE tanımladığınızdan emin olun."
+          );
+          return;
+        }
+
+        setAlert(el.adminFeedback, "success", "\"" + label + "\" kaydı Mesaj Arşivi'nden kalıcı olarak silindi.");
+        if (adminState.archivePage > 1 && el.archiveList.children.length <= 1) {
+          adminState.archivePage -= 1;
+        }
+        loadModerationArchive();
       }
 
       function bind() {
@@ -3771,6 +3924,10 @@
         });
         el.responsesFilterResetBtn.addEventListener("click", function () {
           el.responsesFilterForm.reset();
+          adminState.responsesPage = 1;
+          loadApprovedForResponses();
+        });
+        el.responseStatusFilter.addEventListener("change", function () {
           adminState.responsesPage = 1;
           loadApprovedForResponses();
         });

@@ -69,12 +69,13 @@ Uygulama tamamen statik ön yüz (**GitHub Pages**) ve ücretsiz katman veritaba
 - Canlı mobil test sırasında ortaya çıkan sütun adı uyuşmazlıkları (`author_alias` / `message` / `title` / `topic` ile şema sütunları arasındaki farklar) giderilerek `feedback.js`, `admin.html`, `gorus-oneri.html` ve `supabase-schema.sql` içindeki `public.platform_feedback` sorguları `feedback_type`, `subject`, `message_text`, `sender_alias`, `accepted_no_pii`, `status`, `moderator_note`, `reviewed_at`, `created_at` sütun adlarıyla 1:1 hizalandı; önbellek yenilemesi için sürüm parametresi eklendi.
 
 ### Aşama 8: Moderatör Paneli (`admin.html`)
-Supabase Auth + `public.moderators` tablosu doğrulamasıyla çalışan 5 sekmeli yönetim paneli geliştirildi:
-1. **Onay Bekleyen Yorumlar:** Bekleyen (`pending`) deneyimleri inceleme, onaylama (`approved`) veya reddetme (`rejected`).
-2. **İtiraz / Kaldırma Talepleri:** Bildirim durumunu güncelleme veya ilgili yorumu yayından kaldırıp talebi çözümleme.
-3. **Onaylı Yorumlar & Klinik Yanıtı:** Klinik adı/metin arama + ilçe filtresi, onaylı yorumların tüm alanlarını düzenleme, yayından kaldırma (`removed`), kalıcı silme (`delete`) ve klinik cevap hakkı yanıtı ekleme/güncelleme.
+Supabase Auth + `public.moderators` tablosu doğrulamasıyla çalışan 6 sekmeli yönetim paneli geliştirildi:
+1. **Onay Bekleyen Yorumlar:** Bekleyen (`pending`) deneyimleri inceleme, yayın öncesi metin düzenleme/üstünü çizme/çıkarma, taslak kaydetme, arşive kopyalama, onaylama (`approved`), reddetme (`rejected`) ve arşivde saklayarak kalıcı silme.
+2. **İtiraz / Kaldırma Talepleri:** Bildirim durumunu güncelleme, arşive kopyalama veya ilgili yorumu arşivleyip yayından kaldırarak talebi çözümleme.
+3. **Yayın & Kaldırılan Yorumlar:** Yorum durumu (`approved`, `removed`, `rejected`, `all`), klinik adı/metin arama + ilçe filtresi; yayındaki ve yayından kaldırılmış/reddedilmiş yorumların tüm alanlarını/puanlamalarını düzenleme (üstünü çizme/çıkarma dahil), arşive kopyalama, yayından kaldırma (`removed`), **Tekrar Yayına Al / Düzenleyip Tekrar Yayına Al** (`approved`), kalıcı silme (`delete`) ve klinik cevap hakkı yanıtı ekleme/güncelleme.
 4. **İzmir Klinik Yönetimi:** Tekli klinik ekleme, 50'li paketlerle toplu JSON aktarımı, liste üzerinde satır içi düzenleme, Google Haritalar bağlantısı ve bekleyen klinik önerilerini onaylama/reddetme.
-5. **Görüş ve Öneriler:** `platform_feedback` kayıtlarını `new` / `reviewed` / `archived` olarak filtreleme, moderatör notuyla güncelleme ve silme.
+5. **Görüş ve Öneriler:** `platform_feedback` kayıtlarını `new` / `reviewed` / `archived` olarak filtreleme, ayrı arşive kopyalama, moderatör notuyla güncelleme ve arşivde saklayarak silme.
+6. **Mesaj Arşivi:** Ayrı arşivlenen, yayın öncesi/sonrası düzenlenen, reddedilen, yayından kaldırılan veya silinen kayıtların orijinal ve düzenlenmiş biçimlerini görüntüleme, arşiv notu güncelleme ve moderatör onayıyla arşivden kalıcı olarak silme (`Arşivden Kalıcı Sil`).
 
 ### Aşama 9: Yerel Başlatıcı, Yedekleme, GitHub Yayını ve Auth Yapılandırması
 - Windows üzerinde tek tıkla yalnızca `127.0.0.1` arayüzünden statik sunucu açan `yerel-baslat.bat` oluşturuldu.
@@ -82,6 +83,11 @@ Supabase Auth + `public.moderators` tablosu doğrulamasıyla çalışan 5 sekmel
 - Gönderim sırasında karşılaşılan `403` yetki çakışması yerel depo bazlı kimlik doğrulaması (`credential.useHttpPath true` ve ilgili GitHub hesabıyla oturum açma) ile diğer hesapları etkilemeden çözüldü; `GH007` e-posta gizliliği engeli ise e-posta ayarları düzenlenerek aşıldı.
 - GitHub deposunda **Settings > Pages** üzerinden `main` dalı ve `/ (root)` klasörü seçilerek canlı yayına alındı; Supabase **Authentication > URL Configuration** bölümünde **Site URL** ve **Redirect URLs** adresleri (`.../Pati_Deneyim/` ve `.../Pati_Deneyim/admin.html`) canlı adresle eşleştirildi.
 - Arşiv uzantıları (`*.rar`, `*.zip`) `.gitignore` içine eklenerek yedeklerin Git deposuna karışması engellendi; sistemde WinRAR (`rar.exe`) kurulu olmadığı durumlarda temiz üretim dosyalarından `.zip` yedek arşivi oluşturulup Google Drive'a taşınması ve WinRAR kurulduğunda `.rar` üretilebilmesi kurgulandı.
+
+### Aşama 10: Oturum (`JWT expired`) Kurtarma, Kalıcı Mesaj Arşivi ve Yayın Öncesi Metin Düzenleme
+- **Oturum (`JWT expired`) Kurtarma (`app.js`, `clinics.js`, `share.js`, `feedback.js`, `admin.html`):** Süresi dolmuş veya bozuk yerel oturum jetonları açılışta ve hata anında `signOut({ scope: "local" })` ile temizlenir; genel sayfalarda okuma/gönderme işlemleri `anon` yetkisiyle tek seferlik otomatik yenilenir, `admin.html` ise *"Oturum süreniz doldu, lütfen tekrar giriş yapın."* uyarısıyla giriş ekranına yönlendirir.
+- **Kalıcı Mesaj Arşivi ve Silme Koruması (`supabase-schema.sql` 8. Bölüm, `admin.html`):** `public.moderation_archive` tablosu ile `reviews`, `platform_feedback`, `takedown_reports` ve `clinic_suggestions` tablolarına `BEFORE DELETE` (`archive_deleted_message()`) tetikleyicileri eklendi. Moderatör ekranında veya doğrudan veritabanından silinen, reddedilen, yayından kaldırılan ya da ayrı arşivlenen tüm mesajların orijinal metni arşivde korunur; **Mesaj Arşivi** sekmesinde kaynak ve arşiv nedeni filtreleriyle incelenir ve moderatörler gerekirse `moderation_archive_moderator_delete` politikası + `GRANT DELETE` yetkisi üzerinden kayıtları arşivden de kalıcı olarak silebilir.
+- **Yayın Öncesi/Sonrası Metin Düzenleme, Tekrar Yayına Alma ve Üstünü Çizme (`admin.html`, `app.js`, `style.css`):** Bekleyen, onaylı, yayından kaldırılmış (`removed`) ve reddedilmiş (`rejected`) yorumlarda moderatörlere metin ve puanlama düzenleme, seçili metnin üstünü çizme (`~~metin~~`), `[moderasyonca çıkarıldı]` ile değiştirme, seçili kısmı çıkarma, orijinale dönme ve **Tekrar Yayına Al / Düzenleyip Tekrar Yayına Al** imkânı sağlandı; onaylı yorumlarda `~~...~~` ifadeleri `innerHTML` kullanılmadan yalnızca DOM `TextNode` + `<del class="mod-strike">` düğümleriyle güvenli biçimde gösterilir.
 
 ---
 

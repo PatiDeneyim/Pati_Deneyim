@@ -540,7 +540,14 @@ CREATE POLICY moderation_archive_moderator_update
   USING (public.is_moderator())
   WITH CHECK (public.is_moderator());
 
-GRANT SELECT, INSERT, UPDATE ON public.moderation_archive TO authenticated;
+DROP POLICY IF EXISTS moderation_archive_moderator_delete ON public.moderation_archive;
+CREATE POLICY moderation_archive_moderator_delete
+  ON public.moderation_archive
+  FOR DELETE
+  TO authenticated
+  USING (public.is_moderator());
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.moderation_archive TO authenticated;
 
 -- Silinen kayıtların moderatör veya doğrudan veritabanı üzerinden silinse dahi arşivde kalması için tetikleyici
 CREATE OR REPLACE FUNCTION public.archive_deleted_message()
