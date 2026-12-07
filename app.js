@@ -266,6 +266,29 @@
     return span;
   }
 
+  function renderFormattedText(container, rawText) {
+    container.textContent = "";
+    const text = String(rawText || "");
+    const regex = /~~([^~\n][\s\S]*?)~~/g;
+    let lastIdx = 0;
+    let match;
+
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > lastIdx) {
+        container.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+      }
+      const delEl = document.createElement("del");
+      delEl.className = "mod-strike";
+      delEl.textContent = match[1];
+      container.appendChild(delEl);
+      lastIdx = regex.lastIndex;
+    }
+
+    if (lastIdx < text.length) {
+      container.appendChild(document.createTextNode(text.slice(lastIdx)));
+    }
+  }
+
   function findClinicForReview(review) {
     if (!Array.isArray(state.clinics) || state.clinics.length === 0) {
       return null;
@@ -406,10 +429,10 @@
     top.appendChild(badgeWrap);
     mainWrap.appendChild(top);
 
-    // Deneyim metni (XSS önlemi: yalnızca textContent)
+    // Deneyim metni (XSS önlemi: yalnızca textContent ve güvenli <del> düğümleri)
     const body = document.createElement("p");
     body.className = "review-body";
-    body.textContent = review.experience_text;
+    renderFormattedText(body, review.experience_text);
     mainWrap.appendChild(body);
 
     // Yalnızca puanlanan kategoriler için görsel puan çubukları

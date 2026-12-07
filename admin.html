@@ -16,7 +16,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261204-4">
+  <link rel="stylesheet" href="style.css?v=20261207-1">
 </head>
 <body>
   <header class="site-header">
@@ -107,6 +107,9 @@
         </button>
         <button type="button" id="tab-btn-feedback" class="btn tab-btn" role="tab" aria-selected="false">
           Görüş ve Öneriler
+        </button>
+        <button type="button" id="tab-btn-archive" class="btn tab-btn" role="tab" aria-selected="false">
+          Mesaj Arşivi
         </button>
       </div>
 
@@ -391,6 +394,47 @@
           <button type="button" id="feedback-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
         </div>
       </div>
+
+      <!-- Sekme 6: Kalıcı Mesaj Arşivi -->
+      <div id="tab-archive" class="stack-md hidden">
+        <div class="alert alert-info" role="note">
+          Bu arşiv; ayrı arşivlenen, yayın öncesi düzenlenen, reddedilen, yayından kaldırılan veya silinen tüm
+          yorum/mesajların kalıcı kopyalarını saklar. Kayıtlar asıl tablolardan silinse dahi buradaki arşiv kopyaları korunur.
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="archive-source-filter">Kaynak Türü</label>
+            <select id="archive-source-filter">
+              <option value="all">Tümü</option>
+              <option value="reviews">Deneyimler (reviews)</option>
+              <option value="platform_feedback">Görüş &amp; Öneriler (platform_feedback)</option>
+              <option value="takedown_reports">İtiraz / Kaldırma (takedown_reports)</option>
+              <option value="clinic_suggestions">Klinik Önerileri (clinic_suggestions)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="archive-reason-filter">Arşivlenme Nedeni</label>
+            <select id="archive-reason-filter">
+              <option value="all">Tümü</option>
+              <option value="deleted">Silinenler (deleted)</option>
+              <option value="manual_archive">Ayrı Arşivlenenler (manual_archive)</option>
+              <option value="edited_before_publish">Yayın Öncesi / Sonrası Düzenlenenler</option>
+              <option value="rejected">Reddedilenler (rejected)</option>
+              <option value="removed">Yayından Kaldırılanlar (removed)</option>
+            </select>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="refresh-archive-btn" class="btn btn-secondary btn-sm">Yenile</button>
+          </div>
+        </div>
+        <span id="archive-summary" class="muted">Yükleniyor...</span>
+        <div id="archive-list" class="reviews-list"></div>
+        <div id="archive-pagination" class="pagination-bar hidden">
+          <button type="button" id="archive-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+          <span id="archive-page-indicator" class="muted">Sayfa 1 / 1</span>
+          <button type="button" id="archive-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -486,6 +530,7 @@
       const CLINICS_ADMIN_COLUMNS = "id,name,district,neighborhood,is_24_7,is_active,created_at";
       const CLINIC_SUGGESTION_COLUMNS = "id,name,district,neighborhood,is_24_7,suggestion_note,created_at";
       const PLATFORM_FEEDBACK_COLUMNS = "id,feedback_type,subject,message_text,sender_alias,accepted_no_pii,status,moderator_note,reviewed_at,created_at";
+      const MODERATION_ARCHIVE_COLUMNS = "id,source_table,source_id,archive_reason,clinic_name,district,subject,sender_alias,original_text,edited_text,source_status,moderator_note,metadata,source_created_at,archived_at";
       const BULK_BATCH_SIZE = 50;
 
       const FEEDBACK_TYPE_LABELS = {
@@ -500,6 +545,22 @@
         new: "Yeni",
         reviewed: "İncelendi",
         archived: "Arşivlendi"
+      };
+
+      const ARCHIVE_SOURCE_LABELS = {
+        reviews: "Deneyim",
+        platform_feedback: "Görüş / Öneri",
+        takedown_reports: "İtiraz / Kaldırma",
+        clinic_suggestions: "Klinik Önerisi"
+      };
+
+      const ARCHIVE_REASON_LABELS = {
+        manual_archive: "Ayrı Arşivlendi",
+        edited_before_publish: "Metin Düzenlendi",
+        rejected: "Reddedildi",
+        removed: "Yayından Kaldırıldı",
+        deleted: "Silindi (Kalıcı Arşiv)",
+        auto_backup: "Otomatik Yedek"
       };
 
       const adminState = {
@@ -517,7 +578,9 @@
         suggestionsPage: 1,
         suggestionsCount: 0,
         feedbackPage: 1,
-        feedbackCount: 0
+        feedbackCount: 0,
+        archivePage: 1,
+        archiveCount: 0
       };
 
       const el = {};
@@ -540,12 +603,14 @@
         el.tabBtnResponses = document.getElementById("tab-btn-responses");
         el.tabBtnClinics = document.getElementById("tab-btn-clinics");
         el.tabBtnFeedback = document.getElementById("tab-btn-feedback");
+        el.tabBtnArchive = document.getElementById("tab-btn-archive");
 
         el.tabPending = document.getElementById("tab-pending");
         el.tabReports = document.getElementById("tab-reports");
         el.tabResponses = document.getElementById("tab-responses");
         el.tabClinics = document.getElementById("tab-clinics");
         el.tabFeedback = document.getElementById("tab-feedback");
+        el.tabArchive = document.getElementById("tab-archive");
 
         el.pendingSummary = document.getElementById("pending-summary");
         el.pendingList = document.getElementById("pending-list");
@@ -622,6 +687,16 @@
         el.feedbackPrevBtn = document.getElementById("feedback-prev-btn");
         el.feedbackNextBtn = document.getElementById("feedback-next-btn");
         el.feedbackPageIndicator = document.getElementById("feedback-page-indicator");
+
+        el.archiveSourceFilter = document.getElementById("archive-source-filter");
+        el.archiveReasonFilter = document.getElementById("archive-reason-filter");
+        el.refreshArchiveBtn = document.getElementById("refresh-archive-btn");
+        el.archiveSummary = document.getElementById("archive-summary");
+        el.archiveList = document.getElementById("archive-list");
+        el.archivePagination = document.getElementById("archive-pagination");
+        el.archivePrevBtn = document.getElementById("archive-prev-btn");
+        el.archiveNextBtn = document.getElementById("archive-next-btn");
+        el.archivePageIndicator = document.getElementById("archive-page-indicator");
       }
 
       function setAlert(target, type, message) {
@@ -891,7 +966,8 @@
           { name: "reports", btn: el.tabBtnReports, panel: el.tabReports },
           { name: "responses", btn: el.tabBtnResponses, panel: el.tabResponses },
           { name: "clinics", btn: el.tabBtnClinics, panel: el.tabClinics },
-          { name: "feedback", btn: el.tabBtnFeedback, panel: el.tabFeedback }
+          { name: "feedback", btn: el.tabBtnFeedback, panel: el.tabFeedback },
+          { name: "archive", btn: el.tabBtnArchive, panel: el.tabArchive }
         ];
         mapping.forEach(function (item) {
           const active = item.name === tabName;
@@ -912,10 +988,155 @@
           loadApprovedForResponses();
         } else if (adminState.activeTab === "feedback") {
           loadPlatformFeedback();
+        } else if (adminState.activeTab === "archive") {
+          loadModerationArchive();
         } else {
           loadClinicSuggestions();
           loadClinics();
         }
+      }
+
+      function renderFormattedText(container, rawText) {
+        container.textContent = "";
+        const text = String(rawText || "");
+        const regex = /~~([^~\n][\s\S]*?)~~/g;
+        let lastIdx = 0;
+        let match;
+
+        while ((match = regex.exec(text)) !== null) {
+          if (match.index > lastIdx) {
+            container.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+          }
+          const delEl = document.createElement("del");
+          delEl.className = "mod-strike";
+          delEl.textContent = match[1];
+          container.appendChild(delEl);
+          lastIdx = regex.lastIndex;
+        }
+
+        if (lastIdx < text.length) {
+          container.appendChild(document.createTextNode(text.slice(lastIdx)));
+        }
+      }
+
+      function createModerationTextToolbar(textarea, originalText, onChangeCallback) {
+        const toolbar = document.createElement("div");
+        toolbar.className = "mod-editor-toolbar";
+
+        function applyReplacement(mode) {
+          const start = textarea.selectionStart;
+          const end = textarea.selectionEnd;
+          const val = textarea.value;
+
+          if (mode === "reset") {
+            textarea.value = originalText;
+            if (typeof onChangeCallback === "function") {
+              onChangeCallback(textarea.value);
+            }
+            textarea.focus();
+            return;
+          }
+
+          if (typeof start !== "number" || typeof end !== "number" || start === end) {
+            setAlert(
+              el.adminFeedback,
+              "warning",
+              "Lütfen önce metin kutusu içinde işlem yapılacak bölümü seçiniz."
+            );
+            textarea.focus();
+            return;
+          }
+
+          const selected = val.slice(start, end);
+          let replacement = selected;
+          if (mode === "strike") {
+            if (selected.startsWith("~~") && selected.endsWith("~~") && selected.length >= 4) {
+              replacement = selected.slice(2, -2);
+            } else {
+              replacement = "~~" + selected + "~~";
+            }
+          } else if (mode === "redact") {
+            replacement = "[moderasyonca çıkarıldı]";
+          } else if (mode === "remove") {
+            replacement = "";
+          }
+
+          let nextVal = val.slice(0, start) + replacement + val.slice(end);
+          if (mode === "remove") {
+            nextVal = nextVal.replace(/[ \t]{2,}/g, " ").trim();
+          }
+
+          textarea.value = nextVal;
+          const nextCursor = Math.min(nextVal.length, start + replacement.length);
+          textarea.setSelectionRange(nextCursor, nextCursor);
+          textarea.focus();
+          if (typeof onChangeCallback === "function") {
+            onChangeCallback(textarea.value);
+          }
+        }
+
+        const strikeBtn = document.createElement("button");
+        strikeBtn.type = "button";
+        strikeBtn.className = "btn btn-secondary btn-sm";
+        strikeBtn.textContent = "Seçili Metnin Üstünü Çiz (~~)";
+        strikeBtn.addEventListener("click", function () { applyReplacement("strike"); });
+
+        const redactBtn = document.createElement("button");
+        redactBtn.type = "button";
+        redactBtn.className = "btn btn-secondary btn-sm";
+        redactBtn.textContent = "[Çıkarıldı] İle Değiştir";
+        redactBtn.addEventListener("click", function () { applyReplacement("redact"); });
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "btn btn-secondary btn-sm";
+        removeBtn.textContent = "Seçili Kısmı Çıkar";
+        removeBtn.addEventListener("click", function () { applyReplacement("remove"); });
+
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "btn btn-secondary btn-sm";
+        resetBtn.textContent = "Orijinale Dön";
+        resetBtn.addEventListener("click", function () { applyReplacement("reset"); });
+
+        toolbar.appendChild(strikeBtn);
+        toolbar.appendChild(redactBtn);
+        toolbar.appendChild(removeBtn);
+        toolbar.appendChild(resetBtn);
+        return toolbar;
+      }
+
+      async function archiveMessageRecord(entry) {
+        const payload = {
+          source_table: entry.source_table,
+          source_id: entry.source_id,
+          archive_reason: entry.archive_reason,
+          clinic_name: entry.clinic_name || null,
+          district: entry.district || null,
+          subject: entry.subject || null,
+          sender_alias: entry.sender_alias || null,
+          original_text: String(entry.original_text || ""),
+          edited_text: entry.edited_text || null,
+          source_status: entry.source_status || null,
+          moderator_note: entry.moderator_note || null,
+          metadata: entry.metadata || {},
+          source_created_at: entry.source_created_at || null
+        };
+
+        const { error } = await adminState.client
+          .from("moderation_archive")
+          .insert(payload);
+
+        if (error) {
+          if (await handleExpiredModeratorSession(error)) {
+            return { ok: false, missingTable: false, expired: true };
+          }
+          if (error.code === "42P01" || error.code === "PGRST205") {
+            return { ok: false, missingTable: true, message: error.message };
+          }
+          return { ok: false, missingTable: false, message: error.message };
+        }
+        return { ok: true };
       }
 
       async function loadPendingReviews() {
@@ -1006,10 +1227,41 @@
             " • " + formatDate(rev.created_at);
           card.appendChild(meta);
 
-          const body = document.createElement("p");
-          body.className = "review-body";
-          body.textContent = rev.experience_text;
-          card.appendChild(body);
+          const editField = document.createElement("div");
+          editField.className = "field";
+          const editLabel = document.createElement("label");
+          editLabel.textContent = "Yayın Öncesi Deneyim Metni Düzenle (Üstünü çiz: ~~metin~~, 20–1500 karakter)";
+          const editTextarea = document.createElement("textarea");
+          editTextarea.rows = 4;
+          editTextarea.maxLength = 1500;
+          editTextarea.value = rev.experience_text || "";
+
+          const previewWrap = document.createElement("div");
+          const previewLabel = document.createElement("span");
+          previewLabel.className = "archive-text-label";
+          previewLabel.textContent = "Yayın Önizlemesi:";
+          const previewBox = document.createElement("div");
+          previewBox.className = "mod-preview-box";
+          renderFormattedText(previewBox, editTextarea.value);
+          previewWrap.appendChild(previewLabel);
+          previewWrap.appendChild(previewBox);
+
+          function syncPendingPreview() {
+            renderFormattedText(previewBox, editTextarea.value);
+          }
+          editTextarea.addEventListener("input", syncPendingPreview);
+
+          const pendingToolbar = createModerationTextToolbar(
+            editTextarea,
+            rev.experience_text || "",
+            syncPendingPreview
+          );
+
+          editField.appendChild(editLabel);
+          editField.appendChild(pendingToolbar);
+          editField.appendChild(editTextarea);
+          editField.appendChild(previewWrap);
+          card.appendChild(editField);
 
           const noteInput = document.createElement("input");
           noteInput.type = "text";
@@ -1025,19 +1277,46 @@
           approveBtn.className = "btn btn-success btn-sm";
           approveBtn.textContent = "Onayla ve Yayınla";
           approveBtn.addEventListener("click", function () {
-            moderateReview(rev.id, "approved", noteInput.value.trim());
+            moderateReview(rev, "approved", editTextarea.value.trim(), noteInput.value.trim());
+          });
+
+          const saveDraftBtn = document.createElement("button");
+          saveDraftBtn.type = "button";
+          saveDraftBtn.className = "btn btn-secondary btn-sm";
+          saveDraftBtn.textContent = "Taslak Kaydet";
+          saveDraftBtn.addEventListener("click", function () {
+            savePendingReviewDraft(rev, editTextarea.value.trim(), noteInput.value.trim());
+          });
+
+          const archiveBtn = document.createElement("button");
+          archiveBtn.type = "button";
+          archiveBtn.className = "btn btn-secondary btn-sm";
+          archiveBtn.textContent = "Arşive Kopyala";
+          archiveBtn.addEventListener("click", function () {
+            manualArchiveReview(rev, editTextarea.value.trim(), noteInput.value.trim(), "pending");
           });
 
           const rejectBtn = document.createElement("button");
           rejectBtn.type = "button";
-          rejectBtn.className = "btn btn-danger btn-sm";
+          rejectBtn.className = "btn btn-secondary btn-sm";
           rejectBtn.textContent = "Reddet";
           rejectBtn.addEventListener("click", function () {
-            moderateReview(rev.id, "rejected", noteInput.value.trim());
+            moderateReview(rev, "rejected", editTextarea.value.trim(), noteInput.value.trim());
+          });
+
+          const deletePendingBtn = document.createElement("button");
+          deletePendingBtn.type = "button";
+          deletePendingBtn.className = "btn btn-danger btn-sm";
+          deletePendingBtn.textContent = "Kalıcı Sil (Arşivde Kalır)";
+          deletePendingBtn.addEventListener("click", function () {
+            deletePendingReview(rev, editTextarea.value.trim(), noteInput.value.trim());
           });
 
           actions.appendChild(approveBtn);
+          actions.appendChild(saveDraftBtn);
+          actions.appendChild(archiveBtn);
           actions.appendChild(rejectBtn);
+          actions.appendChild(deletePendingBtn);
           card.appendChild(actions);
 
           el.pendingList.appendChild(card);
@@ -1053,16 +1332,140 @@
         );
       }
 
-      async function moderateReview(reviewId, nextStatus, note) {
+      function validateEditedReviewText(clinicName, authorAlias, editedText) {
+        if (!editedText || editedText.length < 20 || editedText.length > 1500) {
+          return "Deneyim metni 20 ile 1500 karakter arasında olmalıdır.";
+        }
+        if (hasRestrictedPersonalInfo([clinicName || "", authorAlias || "", editedText].join(" "))) {
+          return "Metinde telefon numarası, e-posta adresi veya T.C. kimlik no benzeri kişisel veri bulunmamalıdır.";
+        }
+        return null;
+      }
+
+      async function savePendingReviewDraft(rev, editedText, note) {
         setAlert(el.adminFeedback, "", "");
+        const errText = validateEditedReviewText(rev.clinic_name, rev.author_alias, editedText);
+        if (errText) {
+          setAlert(el.adminFeedback, "danger", errText);
+          return;
+        }
+
+        const wasEdited = editedText !== String(rev.experience_text || "").trim();
+        if (wasEdited) {
+          const arch = await archiveMessageRecord({
+            source_table: "reviews",
+            source_id: rev.id,
+            archive_reason: "edited_before_publish",
+            clinic_name: rev.clinic_name,
+            district: rev.district,
+            sender_alias: rev.author_alias,
+            original_text: rev.experience_text,
+            edited_text: editedText,
+            source_status: "pending",
+            moderator_note: note || "Yayın öncesi taslak düzenlemesi.",
+            metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period },
+            source_created_at: rev.created_at
+          });
+          if (arch.expired) { return; }
+          if (!arch.ok && !arch.missingTable) {
+            setAlert(el.adminFeedback, "warning", "Arşiv kopyası alınamadı (" + arch.message + "); yine de taslak kaydediliyor.");
+          }
+        }
+
         const { error } = await adminState.client
           .from("reviews")
           .update({
-            status: nextStatus,
+            experience_text: editedText,
             moderation_note: note || null,
             moderated_at: new Date().toISOString()
           })
-          .eq("id", reviewId);
+          .eq("id", rev.id);
+
+        if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
+          setAlert(el.adminFeedback, "danger", "Taslak kaydedilemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "Bekleyen yorum metni taslak olarak kaydedildi.");
+        loadPendingReviews();
+      }
+
+      async function manualArchiveReview(rev, currentText, note, currentStatus) {
+        setAlert(el.adminFeedback, "", "");
+        const arch = await archiveMessageRecord({
+          source_table: "reviews",
+          source_id: rev.id,
+          archive_reason: "manual_archive",
+          clinic_name: rev.clinic_name,
+          district: rev.district,
+          sender_alias: rev.author_alias,
+          original_text: rev.experience_text,
+          edited_text: currentText && currentText !== String(rev.experience_text || "").trim() ? currentText : null,
+          source_status: currentStatus,
+          moderator_note: note || null,
+          metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period, overall_score: rev.overall_score },
+          source_created_at: rev.created_at
+        });
+        if (arch.expired) { return; }
+        if (arch.missingTable) {
+          setAlert(
+            el.adminFeedback,
+            "warning",
+            "moderation_archive tablosu bulunamadı. Lütfen supabase-schema.sql içindeki 8. bölümü SQL Editor'de çalıştırın."
+          );
+          return;
+        }
+        if (!arch.ok) {
+          setAlert(el.adminFeedback, "danger", "Arşivleme başarısız: " + arch.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "\"" + rev.clinic_name + "\" deneyimi ayrı olarak Mesaj Arşivi'ne kaydedildi.");
+      }
+
+      async function moderateReview(rev, nextStatus, editedText, note) {
+        setAlert(el.adminFeedback, "", "");
+        const finalText = editedText || String(rev.experience_text || "").trim();
+
+        if (nextStatus === "approved") {
+          const errText = validateEditedReviewText(rev.clinic_name, rev.author_alias, finalText);
+          if (errText) {
+            setAlert(el.adminFeedback, "danger", errText);
+            return;
+          }
+        }
+
+        const wasEdited = finalText !== String(rev.experience_text || "").trim();
+        if (nextStatus === "rejected" || wasEdited) {
+          const arch = await archiveMessageRecord({
+            source_table: "reviews",
+            source_id: rev.id,
+            archive_reason: nextStatus === "rejected" ? "rejected" : "edited_before_publish",
+            clinic_name: rev.clinic_name,
+            district: rev.district,
+            sender_alias: rev.author_alias,
+            original_text: rev.experience_text,
+            edited_text: wasEdited ? finalText : null,
+            source_status: nextStatus,
+            moderator_note: note || (wasEdited ? "Yayın öncesi moderasyon düzenlemesi." : null),
+            metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period, overall_score: rev.overall_score },
+            source_created_at: rev.created_at
+          });
+          if (arch.expired) { return; }
+        }
+
+        const updateFields = {
+          status: nextStatus,
+          moderation_note: note || null,
+          moderated_at: new Date().toISOString()
+        };
+        if (nextStatus === "approved" || wasEdited) {
+          updateFields.experience_text = finalText;
+        }
+
+        const { error } = await adminState.client
+          .from("reviews")
+          .update(updateFields)
+          .eq("id", rev.id);
 
         if (error) {
           if (await handleExpiredModeratorSession(error)) { return; }
@@ -1072,8 +1475,61 @@
         setAlert(
           el.adminFeedback,
           "success",
-          nextStatus === "approved" ? "Yorum onaylanarak yayına alındı." : "Yorum reddedildi."
+          nextStatus === "approved"
+            ? (wasEdited ? "Yorum düzenlenerek onaylandı ve yayına alındı (orijinali arşivlendi)." : "Yorum onaylanarak yayına alındı.")
+            : "Yorum reddedildi ve arşivlendi."
         );
+        if (adminState.pendingPage > 1 && el.pendingList.children.length <= 1) {
+          adminState.pendingPage -= 1;
+        }
+        loadPendingReviews();
+      }
+
+      async function deletePendingReview(rev, currentText, note) {
+        if (!window.confirm("\"" + rev.clinic_name + "\" hakkındaki bu bekleyen yorumu silmek istiyor musunuz? (Arşiv kopyası kalıcı olarak saklanacaktır.)")) {
+          return;
+        }
+        setAlert(el.adminFeedback, "", "");
+        const arch = await archiveMessageRecord({
+          source_table: "reviews",
+          source_id: rev.id,
+          archive_reason: "deleted",
+          clinic_name: rev.clinic_name,
+          district: rev.district,
+          sender_alias: rev.author_alias,
+          original_text: rev.experience_text,
+          edited_text: currentText && currentText !== String(rev.experience_text || "").trim() ? currentText : null,
+          source_status: "pending",
+          moderator_note: note || "Moderatör tarafından silindi (arşivde korundu).",
+          metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period, overall_score: rev.overall_score },
+          source_created_at: rev.created_at
+        });
+        if (arch.expired) { return; }
+        if (!arch.ok) {
+          setAlert(
+            el.adminFeedback,
+            "danger",
+            arch.missingTable
+              ? "moderation_archive tablosu olmadan silme durduruldu. Önce supabase-schema.sql 8. bölümü çalıştırın."
+              : "Arşiv kopyası oluşturulamadığı için silme durduruldu: " + arch.message
+          );
+          return;
+        }
+
+        const { error } = await adminState.client
+          .from("reviews")
+          .delete()
+          .eq("id", rev.id);
+
+        if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
+          setAlert(el.adminFeedback, "danger", "Bekleyen yorum silinemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "Bekleyen yorum silindi; kopyası Mesaj Arşivi'nde korundu.");
+        if (adminState.pendingPage > 1 && el.pendingList.children.length <= 1) {
+          adminState.pendingPage -= 1;
+        }
         loadPendingReviews();
       }
 
@@ -1206,13 +1662,42 @@
           actions.appendChild(resolveBtn);
           actions.appendChild(dismissBtn);
 
+          const archiveReportBtn = document.createElement("button");
+          archiveReportBtn.type = "button";
+          archiveReportBtn.className = "btn btn-secondary btn-sm";
+          archiveReportBtn.textContent = "Arşive Kopyala";
+          archiveReportBtn.addEventListener("click", async function () {
+            setAlert(el.adminFeedback, "", "");
+            const arch = await archiveMessageRecord({
+              source_table: "takedown_reports",
+              source_id: rep.id,
+              archive_reason: "manual_archive",
+              clinic_name: linkedReview ? linkedReview.clinic_name : null,
+              district: linkedReview ? linkedReview.district : null,
+              subject: rep.report_type,
+              sender_alias: rep.reporter_role,
+              original_text: rep.reason_text,
+              source_status: rep.status,
+              moderator_note: resInput.value.trim() || null,
+              metadata: { review_id: rep.review_id, contact_note: rep.contact_note },
+              source_created_at: rep.created_at
+            });
+            if (arch.expired) { return; }
+            if (!arch.ok) {
+              setAlert(el.adminFeedback, "danger", "Arşivleme başarısız: " + (arch.message || "Tablo eksik."));
+              return;
+            }
+            setAlert(el.adminFeedback, "success", "Bildirim kaydı Mesaj Arşivi'ne kaydedildi.");
+          });
+          actions.appendChild(archiveReportBtn);
+
           if (linkedReview && linkedReview.status === "approved") {
             const removeReviewBtn = document.createElement("button");
             removeReviewBtn.type = "button";
             removeReviewBtn.className = "btn btn-danger btn-sm";
             removeReviewBtn.textContent = "Yorumu Kaldır & Çözümle";
             removeReviewBtn.addEventListener("click", function () {
-              removeReviewFromReport(rep.id, linkedReview.id, resInput.value.trim());
+              removeReviewFromReport(rep.id, linkedReview, resInput.value.trim());
             });
             actions.appendChild(removeReviewBtn);
           }
@@ -1252,9 +1737,24 @@
         loadReports();
       }
 
-      async function removeReviewFromReport(reportId, reviewId, note) {
+      async function removeReviewFromReport(reportId, linkedReview, note) {
         setAlert(el.adminFeedback, "", "");
         const nowIso = new Date().toISOString();
+        const reviewId = linkedReview.id;
+
+        if (linkedReview.experience_text) {
+          const arch = await archiveMessageRecord({
+            source_table: "reviews",
+            source_id: reviewId,
+            archive_reason: "removed",
+            clinic_name: linkedReview.clinic_name,
+            district: linkedReview.district,
+            original_text: linkedReview.experience_text,
+            source_status: "removed",
+            moderator_note: note || "İtiraz/kaldırma incelemesi sonucu yayından kaldırıldı."
+          });
+          if (arch.expired) { return; }
+        }
 
         const { error: revErr } = await adminState.client
           .from("reviews")
@@ -1390,7 +1890,7 @@
 
           const body = document.createElement("p");
           body.className = "review-body";
-          body.textContent = rev.experience_text;
+          renderFormattedText(body, rev.experience_text);
           card.appendChild(body);
 
           // 1) Onaylı Yorumu Düzenle (Katlanır Bölüm)
@@ -1533,13 +2033,29 @@
           const expField = document.createElement("div");
           expField.className = "field";
           const expLabel = document.createElement("label");
-          expLabel.textContent = "Deneyim Metni (20–1500 karakter)";
+          expLabel.textContent = "Deneyim Metni (Üstünü çiz: ~~metin~~, 20–1500 karakter)";
           const expTextarea = document.createElement("textarea");
           expTextarea.rows = 4;
           expTextarea.maxLength = 1500;
           expTextarea.value = rev.experience_text || "";
+
+          const expPreviewBox = document.createElement("div");
+          expPreviewBox.className = "mod-preview-box";
+          renderFormattedText(expPreviewBox, expTextarea.value);
+          function syncApprovedPreview() {
+            renderFormattedText(expPreviewBox, expTextarea.value);
+          }
+          expTextarea.addEventListener("input", syncApprovedPreview);
+          const approvedToolbar = createModerationTextToolbar(
+            expTextarea,
+            rev.experience_text || "",
+            syncApprovedPreview
+          );
+
           expField.appendChild(expLabel);
+          expField.appendChild(approvedToolbar);
           expField.appendChild(expTextarea);
+          expField.appendChild(expPreviewBox);
           editWrap.appendChild(expField);
 
           const modNoteField = document.createElement("div");
@@ -1574,7 +2090,7 @@
               const rawVal = ratingInputs[key].value;
               payload[key] = rawVal === "" ? null : Number.parseInt(rawVal, 10);
             });
-            updateApprovedReview(rev.id, payload);
+            updateApprovedReview(rev, payload);
           });
           editWrap.appendChild(saveReviewBtn);
 
@@ -1646,16 +2162,24 @@
           respDetails.appendChild(respWrap);
           card.appendChild(respDetails);
 
-          // 3) Yayından Kaldır / Kalıcı Sil İşlemleri
+          // 3) Arşive Kopyala / Yayından Kaldır / Kalıcı Sil İşlemleri
           const modActions = document.createElement("div");
           modActions.className = "mod-actions";
+
+          const archiveApprovedBtn = document.createElement("button");
+          archiveApprovedBtn.type = "button";
+          archiveApprovedBtn.className = "btn btn-secondary btn-sm";
+          archiveApprovedBtn.textContent = "Arşive Kopyala";
+          archiveApprovedBtn.addEventListener("click", function () {
+            manualArchiveReview(rev, expTextarea.value.trim(), modNoteInput.value.trim(), "approved");
+          });
 
           const unpublishBtn = document.createElement("button");
           unpublishBtn.type = "button";
           unpublishBtn.className = "btn btn-secondary btn-sm";
           unpublishBtn.textContent = "Yayından Kaldır";
           unpublishBtn.addEventListener("click", function () {
-            unpublishApprovedReview(rev.id, rev.clinic_name, modNoteInput.value.trim());
+            unpublishApprovedReview(rev, modNoteInput.value.trim());
           });
 
           const deleteRevBtn = document.createElement("button");
@@ -1663,9 +2187,10 @@
           deleteRevBtn.className = "btn btn-danger btn-sm";
           deleteRevBtn.textContent = "Yorumu Kalıcı Sil";
           deleteRevBtn.addEventListener("click", function () {
-            deleteApprovedReview(rev.id, rev.clinic_name);
+            deleteApprovedReview(rev, modNoteInput.value.trim());
           });
 
+          modActions.appendChild(archiveApprovedBtn);
           modActions.appendChild(unpublishBtn);
           modActions.appendChild(deleteRevBtn);
           card.appendChild(modActions);
@@ -1683,8 +2208,9 @@
         );
       }
 
-      async function updateApprovedReview(reviewId, data) {
+      async function updateApprovedReview(rev, data) {
         setAlert(el.adminFeedback, "", "");
+        const reviewId = rev.id;
         const validDistrict = normalizeIzmirDistrict(data.district);
 
         if (!data.clinic_name || data.clinic_name.length < 2 || data.clinic_name.length > 120) {
@@ -1735,6 +2261,25 @@
           moderated_at: new Date().toISOString()
         };
 
+        const wasTextEdited = data.experience_text !== String(rev.experience_text || "").trim();
+        if (wasTextEdited) {
+          const arch = await archiveMessageRecord({
+            source_table: "reviews",
+            source_id: reviewId,
+            archive_reason: "edited_before_publish",
+            clinic_name: rev.clinic_name,
+            district: rev.district,
+            sender_alias: rev.author_alias,
+            original_text: rev.experience_text,
+            edited_text: data.experience_text,
+            source_status: "approved",
+            moderator_note: data.moderation_note || "Onaylı yorum metni düzenlendi.",
+            metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period, overall_score: rev.overall_score },
+            source_created_at: rev.created_at
+          });
+          if (arch.expired) { return; }
+        }
+
         const { error } = await adminState.client
           .from("reviews")
           .update(updatePayload)
@@ -1749,11 +2294,28 @@
         loadApprovedForResponses();
       }
 
-      async function unpublishApprovedReview(reviewId, clinicName, note) {
+      async function unpublishApprovedReview(rev, note) {
+        const reviewId = rev.id;
+        const clinicName = rev.clinic_name;
         if (!window.confirm("\"" + clinicName + "\" hakkındaki bu onaylı yorumu yayından kaldırmak (removed) istiyor musunuz?")) {
           return;
         }
         setAlert(el.adminFeedback, "", "");
+        const arch = await archiveMessageRecord({
+          source_table: "reviews",
+          source_id: reviewId,
+          archive_reason: "removed",
+          clinic_name: clinicName,
+          district: rev.district,
+          sender_alias: rev.author_alias,
+          original_text: rev.experience_text,
+          source_status: "removed",
+          moderator_note: note || "Moderatör tarafından yayından kaldırıldı.",
+          metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period, overall_score: rev.overall_score },
+          source_created_at: rev.created_at
+        });
+        if (arch.expired) { return; }
+
         const { error } = await adminState.client
           .from("reviews")
           .update({
@@ -1775,11 +2337,38 @@
         loadApprovedForResponses();
       }
 
-      async function deleteApprovedReview(reviewId, clinicName) {
-        if (!window.confirm("\"" + clinicName + "\" hakkındaki bu onaylı yorumu veritabanından kalıcı olarak silmek istiyor musunuz?")) {
+      async function deleteApprovedReview(rev, note) {
+        const reviewId = rev.id;
+        const clinicName = rev.clinic_name;
+        if (!window.confirm("\"" + clinicName + "\" hakkındaki bu onaylı yorumu silmek istiyor musunuz? (Arşiv kopyası kalıcı olarak saklanacaktır.)")) {
           return;
         }
         setAlert(el.adminFeedback, "", "");
+        const arch = await archiveMessageRecord({
+          source_table: "reviews",
+          source_id: reviewId,
+          archive_reason: "deleted",
+          clinic_name: clinicName,
+          district: rev.district,
+          sender_alias: rev.author_alias,
+          original_text: rev.experience_text,
+          source_status: "approved",
+          moderator_note: note || "Moderatör tarafından kalıcı silindi (arşivde korundu).",
+          metadata: { pet_type: rev.pet_type, visit_period: rev.visit_period, overall_score: rev.overall_score },
+          source_created_at: rev.created_at
+        });
+        if (arch.expired) { return; }
+        if (!arch.ok) {
+          setAlert(
+            el.adminFeedback,
+            "danger",
+            arch.missingTable
+              ? "moderation_archive tablosu olmadan silme durduruldu. Önce supabase-schema.sql 8. bölümü çalıştırın."
+              : "Arşiv kopyası oluşturulamadığı için silme durduruldu: " + arch.message
+          );
+          return;
+        }
+
         const { error } = await adminState.client
           .from("reviews")
           .delete()
@@ -1790,7 +2379,7 @@
           setAlert(el.adminFeedback, "danger", "Onaylı yorum silinemedi: " + error.message);
           return;
         }
-        setAlert(el.adminFeedback, "success", "\"" + clinicName + "\" için yorum veritabanından kalıcı olarak silindi.");
+        setAlert(el.adminFeedback, "success", "\"" + clinicName + "\" için yorum silindi; kopyası Mesaj Arşivi'nde korundu.");
         if (adminState.responsesPage > 1 && el.responsesList.children.length <= 1) {
           adminState.responsesPage -= 1;
         }
@@ -2820,17 +3409,44 @@
             updatePlatformFeedbackStatus(item.id, "archived", noteInput.value);
           });
 
+          const copyArchiveBtn = document.createElement("button");
+          copyArchiveBtn.type = "button";
+          copyArchiveBtn.className = "btn btn-secondary btn-sm";
+          copyArchiveBtn.textContent = "Ayrı Arşive Kopyala";
+          copyArchiveBtn.addEventListener("click", async function () {
+            setAlert(el.adminFeedback, "", "");
+            const arch = await archiveMessageRecord({
+              source_table: "platform_feedback",
+              source_id: item.id,
+              archive_reason: "manual_archive",
+              subject: item.subject,
+              sender_alias: item.sender_alias,
+              original_text: item.message_text,
+              source_status: item.status,
+              moderator_note: noteInput.value.trim() || null,
+              metadata: { feedback_type: item.feedback_type },
+              source_created_at: item.created_at
+            });
+            if (arch.expired) { return; }
+            if (!arch.ok) {
+              setAlert(el.adminFeedback, "danger", "Arşive kopyalanamadı: " + (arch.message || "Tablo eksik."));
+              return;
+            }
+            setAlert(el.adminFeedback, "success", "\"" + item.subject + "\" ayrı olarak Mesaj Arşivi'ne kaydedildi.");
+          });
+
           const deleteBtn = document.createElement("button");
           deleteBtn.type = "button";
           deleteBtn.className = "btn btn-danger btn-sm";
           deleteBtn.textContent = "Sil";
           deleteBtn.addEventListener("click", function () {
-            deletePlatformFeedback(item.id, item.subject);
+            deletePlatformFeedback(item, noteInput.value.trim());
           });
 
           actions.appendChild(markNewBtn);
           actions.appendChild(markReviewedBtn);
           actions.appendChild(markArchivedBtn);
+          actions.appendChild(copyArchiveBtn);
           actions.appendChild(deleteBtn);
           card.appendChild(actions);
 
@@ -2875,11 +3491,37 @@
         loadPlatformFeedback();
       }
 
-      async function deletePlatformFeedback(feedbackId, subjectText) {
-        if (!window.confirm("\"" + subjectText + "\" başlıklı görüş/öneri kaydını kalıcı olarak silmek istiyor musunuz?")) {
+      async function deletePlatformFeedback(item, note) {
+        const feedbackId = item.id;
+        const subjectText = item.subject;
+        if (!window.confirm("\"" + subjectText + "\" başlıklı görüş/öneri kaydını silmek istiyor musunuz? (Arşiv kopyası kalıcı olarak saklanacaktır.)")) {
           return;
         }
         setAlert(el.adminFeedback, "", "");
+        const arch = await archiveMessageRecord({
+          source_table: "platform_feedback",
+          source_id: feedbackId,
+          archive_reason: "deleted",
+          subject: subjectText,
+          sender_alias: item.sender_alias,
+          original_text: item.message_text,
+          source_status: item.status,
+          moderator_note: note || item.moderator_note || "Moderatör tarafından silindi (arşivde korundu).",
+          metadata: { feedback_type: item.feedback_type },
+          source_created_at: item.created_at
+        });
+        if (arch.expired) { return; }
+        if (!arch.ok) {
+          setAlert(
+            el.adminFeedback,
+            "danger",
+            arch.missingTable
+              ? "moderation_archive tablosu olmadan silme durduruldu. Önce supabase-schema.sql 8. bölümü çalıştırın."
+              : "Arşiv kopyası oluşturulamadığı için silme durduruldu: " + arch.message
+          );
+          return;
+        }
+
         const { error } = await adminState.client
           .from("platform_feedback")
           .delete()
@@ -2891,11 +3533,190 @@
           return;
         }
 
-        setAlert(el.adminFeedback, "success", "Görüş/öneri kaydı kalıcı olarak silindi.");
+        setAlert(el.adminFeedback, "success", "Görüş/öneri kaydı silindi; kopyası Mesaj Arşivi'nde korundu.");
         if (adminState.feedbackPage > 1 && el.feedbackList.children.length <= 1) {
           adminState.feedbackPage -= 1;
         }
         loadPlatformFeedback();
+      }
+
+      async function loadModerationArchive() {
+        el.archiveSummary.textContent = "Yükleniyor...";
+        const from = (adminState.archivePage - 1) * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+        const sourceFilter = el.archiveSourceFilter.value;
+        const reasonFilter = el.archiveReasonFilter.value;
+
+        let query = adminState.client
+          .from("moderation_archive")
+          .select(MODERATION_ARCHIVE_COLUMNS, { count: "exact" })
+          .order("archived_at", { ascending: false })
+          .range(from, to);
+
+        if (sourceFilter !== "all") {
+          query = query.eq("source_table", sourceFilter);
+        }
+        if (reasonFilter !== "all") {
+          query = query.eq("archive_reason", reasonFilter);
+        }
+
+        const { data, count, error } = await query;
+
+        if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
+          el.archiveList.textContent = "";
+          if (error.code === "42P01" || error.code === "PGRST205") {
+            el.archiveSummary.textContent = "Mesaj arşivi tablosu henüz oluşturulmamış.";
+            setAlert(
+              el.adminFeedback,
+              "warning",
+              "moderation_archive tablosu bulunamadı. Lütfen supabase-schema.sql içindeki 8. bölümü SQL Editor'de çalıştırın."
+            );
+            el.archivePagination.classList.add("hidden");
+            return;
+          }
+          setAlert(el.adminFeedback, "danger", "Mesaj arşivi alınamadı: " + error.message);
+          return;
+        }
+
+        const rows = data || [];
+        adminState.archiveCount = typeof count === "number" ? count : rows.length;
+        el.archiveSummary.textContent = "Toplam " + adminState.archiveCount + " kalıcı arşiv kaydı";
+        el.archiveList.textContent = "";
+
+        if (rows.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "Seçilen filtrede arşivlenmiş kayıt bulunmuyor.";
+          el.archiveList.appendChild(empty);
+          updatePagination(
+            el.archivePagination,
+            el.archivePageIndicator,
+            el.archivePrevBtn,
+            el.archiveNextBtn,
+            adminState.archivePage,
+            0
+          );
+          return;
+        }
+
+        rows.forEach(function (entry) {
+          const card = document.createElement("article");
+          card.className = "review-card";
+
+          const top = document.createElement("div");
+          top.className = "review-card-top";
+          const left = document.createElement("div");
+
+          const h3 = document.createElement("h3");
+          h3.className = "review-clinic-title";
+          h3.textContent = entry.clinic_name || entry.subject || "Arşiv Kaydı #" + String(entry.source_id || "").slice(0, 8);
+          left.appendChild(h3);
+
+          const tags = document.createElement("div");
+          tags.className = "tags-row";
+          tags.appendChild(createTag(ARCHIVE_SOURCE_LABELS[entry.source_table] || entry.source_table, "tag-verified"));
+          tags.appendChild(
+            createTag(
+              ARCHIVE_REASON_LABELS[entry.archive_reason] || entry.archive_reason,
+              entry.archive_reason === "deleted" || entry.archive_reason === "rejected" || entry.archive_reason === "removed"
+                ? "tag-status-rejected"
+                : "tag-status-pending"
+            )
+          );
+          if (entry.district) {
+            tags.appendChild(createTag("İzmir / " + entry.district));
+          }
+          if (entry.sender_alias) {
+            tags.appendChild(createTag(entry.sender_alias));
+          }
+          if (entry.source_status) {
+            tags.appendChild(createTag("Durum: " + entry.source_status));
+          }
+          left.appendChild(tags);
+          top.appendChild(left);
+
+          const dateSpan = document.createElement("span");
+          dateSpan.className = "muted";
+          dateSpan.textContent = "Arşiv: " + formatDate(entry.archived_at);
+          top.appendChild(dateSpan);
+          card.appendChild(top);
+
+          const origBox = document.createElement("div");
+          origBox.className = "archive-text-box";
+          const origLabel = document.createElement("span");
+          origLabel.className = "archive-text-label";
+          origLabel.textContent = "Orijinal Metin:";
+          const origContent = document.createElement("div");
+          origContent.textContent = entry.original_text;
+          origBox.appendChild(origLabel);
+          origBox.appendChild(origContent);
+          card.appendChild(origBox);
+
+          if (entry.edited_text) {
+            const edBox = document.createElement("div");
+            edBox.className = "archive-text-box";
+            const edLabel = document.createElement("span");
+            edLabel.className = "archive-text-label";
+            edLabel.textContent = "Moderatör Düzenlemesi / Yayındaki Biçim:";
+            const edContent = document.createElement("div");
+            renderFormattedText(edContent, entry.edited_text);
+            edBox.appendChild(edLabel);
+            edBox.appendChild(edContent);
+            card.appendChild(edBox);
+          }
+
+          const noteField = document.createElement("div");
+          noteField.className = "field";
+          const noteLabel = document.createElement("label");
+          noteLabel.textContent = "Arşiv Notu";
+          const noteInput = document.createElement("input");
+          noteInput.type = "text";
+          noteInput.maxLength = 500;
+          noteInput.value = entry.moderator_note || "";
+          noteInput.placeholder = "Arşiv veya hukuki inceleme notu...";
+          noteField.appendChild(noteLabel);
+          noteField.appendChild(noteInput);
+          card.appendChild(noteField);
+
+          const actions = document.createElement("div");
+          actions.className = "mod-actions";
+          const saveNoteBtn = document.createElement("button");
+          saveNoteBtn.type = "button";
+          saveNoteBtn.className = "btn btn-primary btn-sm";
+          saveNoteBtn.textContent = "Arşiv Notunu Kaydet";
+          saveNoteBtn.addEventListener("click", function () {
+            updateArchiveNote(entry.id, noteInput.value.trim());
+          });
+          actions.appendChild(saveNoteBtn);
+          card.appendChild(actions);
+
+          el.archiveList.appendChild(card);
+        });
+
+        updatePagination(
+          el.archivePagination,
+          el.archivePageIndicator,
+          el.archivePrevBtn,
+          el.archiveNextBtn,
+          adminState.archivePage,
+          adminState.archiveCount
+        );
+      }
+
+      async function updateArchiveNote(archiveId, noteText) {
+        setAlert(el.adminFeedback, "", "");
+        const { error } = await adminState.client
+          .from("moderation_archive")
+          .update({ moderator_note: noteText || null })
+          .eq("id", archiveId);
+
+        if (error) {
+          if (await handleExpiredModeratorSession(error)) { return; }
+          setAlert(el.adminFeedback, "danger", "Arşiv notu güncellenemedi: " + error.message);
+          return;
+        }
+        setAlert(el.adminFeedback, "success", "Arşiv notu güncellendi.");
       }
 
       function bind() {
@@ -2907,6 +3728,7 @@
         el.tabBtnResponses.addEventListener("click", function () { switchTab("responses"); });
         el.tabBtnClinics.addEventListener("click", function () { switchTab("clinics"); });
         el.tabBtnFeedback.addEventListener("click", function () { switchTab("feedback"); });
+        el.tabBtnArchive.addEventListener("click", function () { switchTab("archive"); });
 
         el.refreshPendingBtn.addEventListener("click", loadPendingReviews);
         el.pendingPrevBtn.addEventListener("click", function () {
@@ -3052,6 +3874,29 @@
           if (adminState.feedbackPage < total) {
             adminState.feedbackPage += 1;
             loadPlatformFeedback();
+          }
+        });
+
+        el.archiveSourceFilter.addEventListener("change", function () {
+          adminState.archivePage = 1;
+          loadModerationArchive();
+        });
+        el.archiveReasonFilter.addEventListener("change", function () {
+          adminState.archivePage = 1;
+          loadModerationArchive();
+        });
+        el.refreshArchiveBtn.addEventListener("click", loadModerationArchive);
+        el.archivePrevBtn.addEventListener("click", function () {
+          if (adminState.archivePage > 1) {
+            adminState.archivePage -= 1;
+            loadModerationArchive();
+          }
+        });
+        el.archiveNextBtn.addEventListener("click", function () {
+          const total = Math.max(1, Math.ceil(adminState.archiveCount / PAGE_SIZE));
+          if (adminState.archivePage < total) {
+            adminState.archivePage += 1;
+            loadModerationArchive();
           }
         });
       }

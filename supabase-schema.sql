@@ -491,6 +491,176 @@ CREATE POLICY platform_feedback_moderator_delete
 GRANT INSERT ON public.platform_feedback TO anon, authenticated;
 GRANT SELECT, UPDATE, DELETE ON public.platform_feedback TO authenticated;
 
+-- 8. Moderatör Mesaj Arşivi (Silinen, reddedilen, kaldırılan veya yayın öncesi düzenlenen kayıtlar kalıcı saklanır)
+CREATE TABLE IF NOT EXISTS public.moderation_archive (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  source_table text NOT NULL CHECK (source_table IN ('reviews', 'platform_feedback', 'takedown_reports', 'clinic_suggestions')),
+  source_id uuid NOT NULL,
+  archive_reason text NOT NULL CHECK (archive_reason IN ('manual_archive', 'edited_before_publish', 'rejected', 'removed', 'deleted', 'auto_backup')),
+  clinic_name text,
+  district text,
+  subject text,
+  sender_alias text,
+  original_text text NOT NULL,
+  edited_text text,
+  source_status text,
+  moderator_note text CHECK (moderator_note IS NULL OR char_length(moderator_note) <= 500),
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  source_created_at timestamptz,
+  archived_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_moderation_archive_source_archived
+  ON public.moderation_archive (source_table, archived_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_moderation_archive_reason_archived
+  ON public.moderation_archive (archive_reason, archived_at DESC);
+
+ALTER TABLE public.moderation_archive ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS moderation_archive_moderator_select ON public.moderation_archive;
+CREATE POLICY moderation_archive_moderator_select
+  ON public.moderation_archive
+  FOR SELECT
+  TO authenticated
+  USING (public.is_moderator());
+
+DROP POLICY IF EXISTS moderation_archive_moderator_insert ON public.moderation_archive;
+CREATE POLICY moderation_archive_moderator_insert
+  ON public.moderation_archive
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_moderator());
+
+DROP POLICY IF EXISTS moderation_archive_moderator_update ON public.moderation_archive;
+CREATE POLICY moderation_archive_moderator_update
+  ON public.moderation_archive
+  FOR UPDATE
+  TO authenticated
+  USING (public.is_moderator())
+  WITH CHECK (public.is_moderator());
+
+GRANT SELECT, INSERT, UPDATE ON public.moderation_archive TO authenticated;
+
+-- Silinen kayıtların moderatör veya doğrudan veritabanı üzerinden silinse dahi arşivde kalması için tetikleyici
+CREATE OR REPLACE FUNCTION public.archive_deleted_message()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.moderation_archive
+    WHERE source_table = TG_TABLE_NAME
+      AND source_id = OLD.id
+      AND archive_reason = 'deleted'
+      AND archived_at > now() - interval '10 seconds'
+  ) THEN
+    RETURN OLD;
+  END IF;
+
+  IF TG_TABLE_NAME = 'reviews' THEN
+    INSERT INTO public.moderation_archive (
+      source_table, source_id, archive_reason, clinic_name, district, sender_alias,
+      original_text, source_status, moderator_note, metadata, source_created_at
+    ) VALUES (
+      'reviews',
+      OLD.id,
+      'deleted',
+      OLD.clinic_name,
+      OLD.district,
+      OLD.author_alias,
+      COALESCE(OLD.experience_text, ''),
+      OLD.status,
+      OLD.moderation_note,
+      jsonb_build_object(
+        'pet_type', OLD.pet_type,
+        'visit_period', OLD.visit_period,
+        'is_24_7_visit', OLD.is_24_7_visit,
+        'overall_score', OLD.overall_score
+      ),
+      OLD.created_at
+    );
+  ELSIF TG_TABLE_NAME = 'platform_feedback' THEN
+    INSERT INTO public.moderation_archive (
+      source_table, source_id, archive_reason, subject, sender_alias,
+      original_text, source_status, moderator_note, metadata, source_created_at
+    ) VALUES (
+      'platform_feedback',
+      OLD.id,
+      'deleted',
+      OLD.subject,
+      OLD.sender_alias,
+      COALESCE(OLD.message_text, ''),
+      OLD.status,
+      OLD.moderator_note,
+      jsonb_build_object('feedback_type', OLD.feedback_type),
+      OLD.created_at
+    );
+  ELSIF TG_TABLE_NAME = 'takedown_reports' THEN
+    INSERT INTO public.moderation_archive (
+      source_table, source_id, archive_reason, subject, sender_alias,
+      original_text, source_status, moderator_note, metadata, source_created_at
+    ) VALUES (
+      'takedown_reports',
+      OLD.id,
+      'deleted',
+      OLD.report_type,
+      OLD.reporter_role,
+      COALESCE(OLD.reason_text, ''),
+      OLD.status,
+      OLD.resolution_note,
+      jsonb_build_object('review_id', OLD.review_id, 'contact_note', OLD.contact_note),
+      OLD.created_at
+    );
+  ELSIF TG_TABLE_NAME = 'clinic_suggestions' THEN
+    INSERT INTO public.moderation_archive (
+      source_table, source_id, archive_reason, clinic_name, district,
+      original_text, source_status, moderator_note, metadata, source_created_at
+    ) VALUES (
+      'clinic_suggestions',
+      OLD.id,
+      'deleted',
+      OLD.name,
+      OLD.district,
+      COALESCE(NULLIF(trim(COALESCE(OLD.suggestion_note, '')), ''), OLD.name),
+      OLD.status,
+      OLD.moderation_note,
+      jsonb_build_object('neighborhood', OLD.neighborhood, 'is_24_7', OLD.is_24_7),
+      OLD.created_at
+    );
+  END IF;
+
+  RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_archive_deleted_reviews ON public.reviews;
+CREATE TRIGGER trg_archive_deleted_reviews
+  BEFORE DELETE ON public.reviews
+  FOR EACH ROW
+  EXECUTE FUNCTION public.archive_deleted_message();
+
+DROP TRIGGER IF EXISTS trg_archive_deleted_platform_feedback ON public.platform_feedback;
+CREATE TRIGGER trg_archive_deleted_platform_feedback
+  BEFORE DELETE ON public.platform_feedback
+  FOR EACH ROW
+  EXECUTE FUNCTION public.archive_deleted_message();
+
+DROP TRIGGER IF EXISTS trg_archive_deleted_takedown_reports ON public.takedown_reports;
+CREATE TRIGGER trg_archive_deleted_takedown_reports
+  BEFORE DELETE ON public.takedown_reports
+  FOR EACH ROW
+  EXECUTE FUNCTION public.archive_deleted_message();
+
+DROP TRIGGER IF EXISTS trg_archive_deleted_clinic_suggestions ON public.clinic_suggestions;
+CREATE TRIGGER trg_archive_deleted_clinic_suggestions
+  BEFORE DELETE ON public.clinic_suggestions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.archive_deleted_message();
+
 -- Kurulum Notu:
 -- Supabase Dashboard > Authentication > Users üzerinden bir moderatör hesabı oluşturduktan sonra
 -- kullanıcının UUID değerini aşağıdaki komutu düzenleyip SQL Editor üzerinden ekleyin:
